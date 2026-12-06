@@ -1,0 +1,28 @@
+import { chatProjectsConfigSchema } from './config';
+
+describe('project workspace configuration', () => {
+  it('is disabled unless a root is configured', () => {
+    expect(chatProjectsConfigSchema.parse(undefined).workspace).toBeUndefined();
+  });
+
+  it('defaults to 30 days and accepts an admin override', () => {
+    const root = '/srv/librechat/workspaces';
+    expect(chatProjectsConfigSchema.parse({ workspace: { root } }).workspace).toEqual({
+      root,
+      retentionDays: 30,
+    });
+    expect(
+      chatProjectsConfigSchema.parse({ workspace: { root, retentionDays: 7 } }).workspace,
+    ).toEqual({ root, retentionDays: 7 });
+  });
+
+  it.each([
+    {},
+    { root: 'relative/path' },
+    { root: '/valid\0invalid' },
+    { root: '/valid', retentionDays: 0 },
+    { root: '/valid', retentionDays: 1.5 },
+  ])('rejects invalid workspace settings %p', (workspace) => {
+    expect(chatProjectsConfigSchema.safeParse({ workspace }).success).toBe(false);
+  });
+});

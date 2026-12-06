@@ -5469,6 +5469,17 @@ export const openIdDiscoverySchema = z.object({
 });
 
 export type TOpenIdDiscoveryConfig = z.infer<typeof openIdDiscoverySchema>;
+export const projectWorkspaceConfigSchema = z
+  .object({
+    /** Absolute path visible to the Linux LibreChat server. Omit to disable workspace access. */
+    root: z.string().refine((path) => path.startsWith('/') && !path.includes('\0'), {
+      message: 'Project workspace root must be an absolute path',
+    }),
+    /** Number of days a deleted project can be restored before workspace cleanup. */
+    retentionDays: z.number().int().positive().max(3650).default(30),
+  })
+  .strict();
+
 export const chatProjectsConfigSchema = z
   .object({
     /** Maximum number of reference files attached to one Chat Project. Defaults to 50. `0` turns
@@ -5516,6 +5527,7 @@ export const chatProjectsConfigSchema = z
       })
       .strict()
       .optional(),
+    workspace: projectWorkspaceConfigSchema.optional(),
     maxProjectsPerUser: z
       .number()
       .int()

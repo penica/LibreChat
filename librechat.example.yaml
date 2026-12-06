@@ -67,6 +67,9 @@ projects:
   maxDescriptionLength: 1000
   # Most projects one user may own (maximum 10000). Unset, there is no cap.
   # maxProjectsPerUser: 20
+  # workspace:
+  #   root: /srv/librechat/workspaces # Absolute path inside the LibreChat server/container
+  #   retentionDays: 30
   # Project reference files, on top of fileConfig (which every upload already passes).
   # files:
   #   enabled: true            # false (or maxFiles: 0) turns project files off
