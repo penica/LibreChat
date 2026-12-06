@@ -317,6 +317,8 @@ router.get('/', async function (req, res) {
       }
     }
 
+    const { workspace, ...projectLimits } = appConfig?.projects ?? {};
+
     /** @type {TStartupConfig} */
     const payload = {
       ...preLoginPayload,
@@ -326,7 +328,9 @@ router.get('/', async function (req, res) {
       conversationListLimits,
       sharedLinksSnapshotFilesEnabled: sharedLinksEnabled && isFileSnapshotEnabled(appConfig),
       socialLogins: appConfig?.registration?.socialLogins ?? defaultSocialLogins,
-      projects: appConfig?.projects,
+      projects: appConfig?.projects
+        ? { ...projectLimits, ...(workspace ? { workspaceEnabled: true } : {}) }
+        : undefined,
       interface: withSafePolicyLinks(appConfig?.interfaceConfig),
       titleGenerationTiming: resolveTitleTiming({
         appConfig,

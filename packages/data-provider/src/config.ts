@@ -4816,7 +4816,7 @@ export type TStartupConfig = {
   adminPanelURL?: string;
   customFooter?: string;
   modelSpecs?: TSpecsConfig;
-  projects?: TChatProjectsConfig;
+  projects?: Omit<TChatProjectsConfig, 'workspace'> & { workspaceEnabled?: boolean };
   modelDescriptions?: Record<string, Record<string, string>>;
   sharedLinksEnabled: boolean;
   publicSharedLinksEnabled: boolean;

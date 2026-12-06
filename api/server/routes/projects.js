@@ -2,6 +2,7 @@ const express = require('express');
 const { Permissions } = require('librechat-data-provider');
 const {
   createProjectHandlers,
+  createWorkspaceHandlers,
   isRagEnabled,
   requireProjectsPermission,
 } = require('@librechat/api');
@@ -22,6 +23,7 @@ const handlers = createProjectHandlers({
   getProjectFiles: db.getProjectFiles,
   getAvailableProjectFiles: db.getAvailableProjectFiles,
 });
+const workspace = createWorkspaceHandlers(db, handlers.deleteProject);
 const checkProjectsUse = requireProjectsPermission(Permissions.USE, db);
 const checkProjectsCreate = requireProjectsPermission(Permissions.CREATE, db);
 
@@ -34,8 +36,11 @@ router.get('/:projectId/files/available', handlers.listAvailableProjectFiles);
 router.get('/:projectId/files', handlers.listProjectFiles);
 router.post('/:projectId/files', configMiddleware, handlers.addProjectFile);
 router.delete('/:projectId/files/:fileId', handlers.removeProjectFile);
+router.get('/:projectId/workspace', configMiddleware, workspace.get);
+router.post('/:projectId/workspace', configMiddleware, workspace.attach);
+router.post('/:projectId/workspace/restore', configMiddleware, workspace.restore);
 router.get('/:projectId', handlers.getProject);
 router.patch('/:projectId', configMiddleware, handlers.updateProject);
-router.delete('/:projectId', configMiddleware, handlers.deleteProject);
+router.delete('/:projectId', configMiddleware, workspace.remove);
 
 module.exports = router;
