@@ -18,12 +18,18 @@ type Storage = Pick<
 
 type Config = { root: string; intervalMs: number; leaseMs: number; batchSize: number };
 
+type Cleanup = {
+  run: (now?: Date) => Promise<void>;
+  start: () => void;
+  stop: () => Promise<void>;
+};
+
 export function createWorkspaceCleanup(
   config: Config,
   storage: Storage,
   onError: (error: unknown) => void,
-  purge = purgeWorkspaceFolder,
-) {
+  purge: typeof purgeWorkspaceFolder = purgeWorkspaceFolder,
+): Cleanup {
   const key = workspaceRootKey(config.root);
   let cursor: string | undefined;
   let active: Promise<void> | undefined;

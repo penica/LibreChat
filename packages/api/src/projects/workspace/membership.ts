@@ -32,7 +32,7 @@ export function createWorkspaceMembership(storage: Storage) {
   }
 
   return {
-    async list(scope: Scope) {
+    async list(scope: Scope): Promise<{ id: string; name?: string; email?: string }[] | null> {
       if (!(await owns(scope))) return null;
       const ids = await storage.listWorkspaceCollaboratorIds(
         scope.actor,
@@ -49,7 +49,7 @@ export function createWorkspaceMembership(storage: Storage) {
       return ids.map((id) => ({ id, ...names.get(id) }));
     },
 
-    async add(scope: Scope, email: string, limit: number) {
+    async add(scope: Scope, email: string, limit: number): Promise<boolean | null> {
       if (!(await owns(scope))) return null;
       const member = await storage.findUser(
         { email, tenantId: scope.tenantId },
@@ -66,12 +66,16 @@ export function createWorkspaceMembership(storage: Storage) {
       );
     },
 
-    async remove(scope: Scope, id: string) {
+    async remove(scope: Scope, id: string): Promise<boolean | null> {
       if (!(await owns(scope))) return null;
       return storage.removeWorkspaceCollaborator(scope.actor, scope.tenantId, scope.projectId, id);
     },
 
-    shared(user: string, tenantId: string | null, cursor?: string) {
+    shared(
+      user: string,
+      tenantId: string | null,
+      cursor?: string,
+    ): ReturnType<ChatProjectMethods['listSharedWorkspaceProjects']> {
       return storage.listSharedWorkspaceProjects(user, tenantId, cursor);
     },
   };

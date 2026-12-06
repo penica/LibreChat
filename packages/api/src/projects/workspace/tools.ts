@@ -108,7 +108,15 @@ type Storage = Pick<ChatProjectMethods, 'getWorkspaceProjectAccess'> &
     ) => Promise<{ user?: string; tenantId?: string | null; chatProjectId?: string | null } | null>;
   };
 
-export async function createProjectWorkspaceToolset(scope: Scope, storage: Storage) {
+type Toolset = {
+  definitions: LCTool[];
+  load: (names: readonly string[], registry?: LCToolRegistry) => DynamicStructuredTool[];
+};
+
+export async function createProjectWorkspaceToolset(
+  scope: Scope,
+  storage: Storage,
+): Promise<Toolset | null> {
   const { root, user, tenantId, projectId, conversationId, limits } = scope;
   const key = workspaceRootKey(root);
   let allowProvisional = scope.newConversation === true;

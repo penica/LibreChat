@@ -33,7 +33,11 @@ export function createWorkspaceDeletionReviews(storage: Storage) {
   }
 
   return {
-    async list(scope: Scope, settings: Settings, now = new Date()) {
+    async list(
+      scope: Scope,
+      settings: Settings,
+      now: Date = new Date(),
+    ): Promise<Awaited<ReturnType<WorkspaceReviewMethods['listWorkspaceDeletionReviews']>> | null> {
       const key = workspaceRootKey(settings.root);
       if (!(await active(scope, key))) return null;
       return storage.listWorkspaceDeletionReviews(scope, key, now, settings.maxToolEntries);
@@ -44,8 +48,8 @@ export function createWorkspaceDeletionReviews(storage: Storage) {
       settings: Settings,
       requestId: string,
       approved: boolean,
-      now = new Date(),
-    ) {
+      now: Date = new Date(),
+    ): Promise<'unavailable' | 'denied' | 'removed' | 'changed'> {
       const key = workspaceRootKey(settings.root);
       const claim = await active(scope, key);
       if (!claim) return 'unavailable' as const;
