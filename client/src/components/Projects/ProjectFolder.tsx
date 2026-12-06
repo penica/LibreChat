@@ -66,7 +66,9 @@ export default function ProjectFolder({
             <Input
               id={`${id}-path`}
               aria-describedby={hint}
+              variant="outlined"
               className="min-w-32 flex-1"
+              placeholder="docs/notes"
               value={path}
               autoComplete="off"
               onChange={(event) => {
