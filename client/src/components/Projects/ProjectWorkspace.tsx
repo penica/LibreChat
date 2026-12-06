@@ -503,7 +503,12 @@ export default function ProjectWorkspace() {
 
   const filesSection = hasFiles ? <ProjectResources key={project._id} project={project} /> : null;
   const folderSection = startupConfig?.projects?.workspaceEnabled === true && (
-    <ProjectFolder key={project._id} projectId={project._id} collaborator={collaborator} />
+    <ProjectFolder
+      key={project._id}
+      projectId={project._id}
+      collaborator={collaborator}
+      browse={startupConfig?.projects?.workspaceBrowseEnabled === true}
+    />
   );
 
   /** react-resizable-panels reads drag deltas physically, so under RTL the group

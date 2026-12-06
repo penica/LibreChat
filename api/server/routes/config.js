@@ -329,7 +329,11 @@ router.get('/', async function (req, res) {
       sharedLinksSnapshotFilesEnabled: sharedLinksEnabled && isFileSnapshotEnabled(appConfig),
       socialLogins: appConfig?.registration?.socialLogins ?? defaultSocialLogins,
       projects: appConfig?.projects
-        ? { ...projectLimits, ...(workspace ? { workspaceEnabled: true } : {}) }
+        ? {
+            ...projectLimits,
+            ...(workspace ? { workspaceEnabled: true } : {}),
+            ...(workspace?.browseEnabled ? { workspaceBrowseEnabled: true } : {}),
+          }
         : undefined,
       interface: withSafePolicyLinks(appConfig?.interfaceConfig),
       titleGenerationTiming: resolveTitleTiming({

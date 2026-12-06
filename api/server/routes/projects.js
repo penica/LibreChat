@@ -40,6 +40,7 @@ router.get('/:projectId/files/available', handlers.listAvailableProjectFiles);
 router.get('/:projectId/files', handlers.listProjectFiles);
 router.post('/:projectId/files', configMiddleware, handlers.addProjectFile);
 router.delete('/:projectId/files/:fileId', handlers.removeProjectFile);
+router.get('/workspaces/folders', configMiddleware, workspace.browse);
 router.get('/workspaces/shared', configMiddleware, workspace.listShared);
 router.get('/workspaces/deleted', configMiddleware, workspace.listDeleted);
 router.get('/:projectId/workspace/members', configMiddleware, workspace.listMembers);

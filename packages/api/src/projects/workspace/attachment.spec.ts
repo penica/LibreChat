@@ -114,6 +114,22 @@ linux('project workspace attachment', () => {
     await expect(readFile(join(root, 'docs', 'notes'), 'utf8')).resolves.toBe('existing notes');
   });
 
+  it('never creates on explicit link or links on explicit create', async () => {
+    const attachments = createWorkspaceAttachments(storage());
+    await expect(attachments.attach(root, owner, projectId, 'missing', 'link')).resolves.toEqual({
+      ok: false,
+      code: 'UNAVAILABLE',
+    });
+    await expect(readFile(join(root, 'missing'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await mkdir(join(root, 'existing'));
+    await expect(attachments.attach(root, owner, projectId, 'existing', 'create')).resolves.toEqual(
+      {
+        ok: false,
+        code: 'CONFLICT',
+      },
+    );
+  });
+
   it('releases the claim if the project disappears before filesystem access', async () => {
     const db = storage();
     db.getChatProject.mockResolvedValueOnce(project).mockResolvedValueOnce(null);

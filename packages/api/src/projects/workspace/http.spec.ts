@@ -36,6 +36,7 @@ function setup() {
     acquireProjectWorkspaceMutation: jest.fn(),
     releaseProjectWorkspaceMutation: jest.fn(),
     reserveProjectWorkspace: jest.fn(),
+    listSelectableWorkspacePaths: jest.fn(),
     activateProjectWorkspace: jest.fn(),
     releaseProjectWorkspaceReservation: jest.fn(),
   };

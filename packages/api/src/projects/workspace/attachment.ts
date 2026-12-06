@@ -1,6 +1,8 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { isAbsolute, parse, resolve } from 'node:path';
 import type { ChatProjectMethods, ProjectWorkspaceMethods } from '@librechat/data-schemas';
+import type { TWorkspaceAttachIntent } from 'librechat-data-provider';
+import type { WorkspaceIdentity } from './directory';
 import { withWorkspace } from './directory';
 import { workspaceSegments } from './paths';
 
@@ -31,6 +33,12 @@ type Result<T> = Failure | { ok: true; value: T };
 
 export function workspaceRootKey(root: string): string {
   return createHash('sha256').update(resolve(root)).digest('hex');
+}
+
+export function workspaceSelection(path: string, identity: WorkspaceIdentity): string {
+  return createHash('sha256')
+    .update(JSON.stringify([path, identity.device, identity.inode, identity.birth]))
+    .digest('hex');
 }
 
 export function createWorkspaceAttachments(storage: Storage) {
@@ -70,6 +78,8 @@ export function createWorkspaceAttachments(storage: Storage) {
       actor: Actor,
       projectId: string,
       path: string,
+      intent?: TWorkspaceAttachIntent,
+      selection?: string,
     ): Promise<Result<Folder>> {
       if (!root) {
         return { ok: false, code: 'DISABLED' };
@@ -96,7 +106,9 @@ export function createWorkspaceAttachments(storage: Storage) {
         if (!lifecycle || lifecycle.deadline || (lifecycle.rootKey && lifecycle.rootKey !== key)) {
           return { ok: false, code: 'CONFLICT' };
         }
-        if (!(await storage.reserveProjectWorkspace(key, project, path, token))) {
+        if (
+          !(await storage.reserveProjectWorkspace(key, project, path, token, intent === 'link'))
+        ) {
           return { ok: false, code: 'CONFLICT' };
         }
 
@@ -104,15 +116,29 @@ export function createWorkspaceAttachments(storage: Storage) {
           await storage.releaseProjectWorkspaceReservation(key, project, token);
           return { ok: false, code: 'PROJECT_NOT_FOUND' };
         }
-        const opened = await withWorkspace(root, path, { create: true }, async (_, data) => data);
+        const opened = await withWorkspace(
+          root,
+          path,
+          {
+            create: intent !== 'link',
+            exclusive: intent === 'create',
+            confined: intent !== undefined,
+          },
+          async (_, data) => data,
+        );
         if (!opened.ok) {
           await storage.releaseProjectWorkspaceReservation(key, project, token);
-          return {
-            ok: false,
-            code: opened.code === 'INVALID_PATH' ? 'INVALID_PATH' : 'UNAVAILABLE',
-          };
+          if (opened.code === 'INVALID_PATH') return { ok: false, code: 'INVALID_PATH' };
+          if (opened.code === 'EXISTS' || (intent === 'link' && selection)) {
+            return { ok: false, code: 'CONFLICT' };
+          }
+          return { ok: false, code: 'UNAVAILABLE' };
         }
 
+        if (selection && workspaceSelection(path, opened.value.identity) !== selection) {
+          await storage.releaseProjectWorkspaceReservation(key, project, token);
+          return { ok: false, code: 'CONFLICT' };
+        }
         if (!(await storage.bindProjectWorkspaceRoot(actor.id, projectId, token, key))) {
           return { ok: false, code: 'CONFLICT' };
         }
@@ -125,6 +151,7 @@ export function createWorkspaceAttachments(storage: Storage) {
             identity: opened.value.identity,
           }))
         ) {
+          await storage.releaseProjectWorkspaceReservation(key, project, token);
           return { ok: false, code: 'CONFLICT' };
         }
         return { ok: true, value: { path, origin } };

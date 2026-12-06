@@ -69,7 +69,9 @@ projects:
   # maxProjectsPerUser: 20
   # workspace:
   #   root: /srv/librechat/workspaces # Absolute path inside the LibreChat server/container
+  #   # Upgrade all server instances before enabling shared folder links.
   #   browseEnabled: false # Allows authenticated users to discover folder names under this root
+  #   browsePageSize: 50
   #   retentionDays: 30
   #   maxToolFileBytes: 65536
   #   maxToolEntries: 200

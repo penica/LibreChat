@@ -490,6 +490,9 @@ function writeRuntimeMockConfig() {
     }
     fs.mkdirSync(projectWorkspaceRoot, { recursive: true });
     config += `\nprojects:\n  workspace:\n    root: ${JSON.stringify(projectWorkspaceRoot)}\n`;
+    if (process.env.E2E_PROJECT_WORKSPACE_BROWSE === '1') {
+      config += '    browseEnabled: true\n    browsePageSize: 2\n';
+    }
   }
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
   fs.writeFileSync(configPath, config);

@@ -9,6 +9,7 @@ import type {
   TChatProject,
   TChatProjectFile,
   TProjectWorkspaceResponse,
+  TWorkspaceFolderPage,
   TRecoverableWorkspaceProjects,
   TSharedWorkspaceProjects,
 } from 'librechat-data-provider';
@@ -120,6 +121,15 @@ export function useProjectWorkspaceQuery(projectId: string) {
     queryFn: () => dataService.getProjectWorkspace(projectId),
     enabled: canUse && Boolean(projectId),
     retry: false,
+  });
+}
+
+export function useWorkspaceFoldersQuery(path: string, open: boolean) {
+  return useInfiniteQuery<TWorkspaceFolderPage>({
+    queryKey: [QueryKeys.workspaceFolders, path],
+    queryFn: ({ pageParam }) => dataService.listWorkspaceFolders(path, pageParam?.toString()),
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: open,
   });
 }
 

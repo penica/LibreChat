@@ -3,6 +3,7 @@ import { dataService, QueryKeys } from 'librechat-data-provider';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   TChatProject,
+  TWorkspaceAttachIntent,
   TConversation,
   TCreateChatProjectRequest,
   TDeleteChatProjectResponse,
@@ -279,10 +280,19 @@ export const useRemoveProjectFileMutation = (): UseMutationResult<
 export function useAttachProjectWorkspaceMutation(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (path: string) => dataService.attachProjectWorkspace(projectId, path),
+    mutationFn: (
+      input: string | { path: string; intent: TWorkspaceAttachIntent; selection?: string },
+    ) =>
+      typeof input === 'string'
+        ? dataService.attachProjectWorkspace(projectId, input)
+        : dataService.attachProjectWorkspace(projectId, input.path, input.intent, input.selection),
     onSuccess: (result) => {
       queryClient.setQueryData([QueryKeys.projectWorkspace, projectId], result);
       void queryClient.invalidateQueries([QueryKeys.projectWorkspace, projectId]);
+      void queryClient.invalidateQueries([QueryKeys.workspaceFolders]);
+    },
+    onError: () => {
+      void queryClient.invalidateQueries([QueryKeys.workspaceFolders]);
     },
   });
 }

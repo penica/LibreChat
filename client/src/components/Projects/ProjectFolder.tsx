@@ -4,14 +4,17 @@ import type { FormEvent } from 'react';
 import { useAttachProjectWorkspaceMutation, useProjectWorkspaceQuery } from '~/data-provider';
 import WorkspaceMembers from './WorkspaceMembers';
 import DeletionReviews from './DeletionReviews';
+import FolderBrowser from './FolderBrowser';
 import { useLocalize } from '~/hooks';
 
 export default function ProjectFolder({
   projectId,
   collaborator = false,
+  browse = false,
 }: {
   projectId: string;
   collaborator?: boolean;
+  browse?: boolean;
 }) {
   const localize = useLocalize();
   const id = useId();
@@ -23,7 +26,7 @@ export default function ProjectFolder({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (path.trim() && !attach.isLoading) {
-      attach.mutate(path.trim());
+      attach.mutate(browse ? { path: path.trim(), intent: 'link' } : path.trim());
     }
   }
 
@@ -60,7 +63,9 @@ export default function ProjectFolder({
         <form className="space-y-2" onSubmit={submit}>
           <Label htmlFor={`${id}-path`}>{localize('com_ui_project_workspace_path')}</Label>
           <p id={hint} className="text-text-secondary text-xs">
-            {localize('com_ui_project_workspace_hint')}
+            {localize(
+              browse ? 'com_ui_workspace_folder_actions_hint' : 'com_ui_project_workspace_hint',
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             <Input
@@ -80,11 +85,30 @@ export default function ProjectFolder({
             />
             <Button type="submit" size="sm" disabled={!path.trim() || attach.isLoading}>
               {attach.isLoading && <Spinner className="size-4" aria-hidden="true" />}
-              {localize('com_ui_project_workspace_attach')}
+              {localize(
+                browse ? 'com_ui_workspace_link_folder' : 'com_ui_project_workspace_attach',
+              )}
             </Button>
+            {browse && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!path.trim() || attach.isLoading}
+                  onClick={() => attach.mutate({ path: path.trim(), intent: 'create' })}
+                >
+                  {localize('com_ui_workspace_create_folder')}
+                </Button>
+                <FolderBrowser projectId={projectId} disabled={attach.isLoading} />
+              </>
+            )}
           </div>
           {attach.isError && (
-            <p role="alert">{localize('com_ui_project_workspace_attach_error')}</p>
+            <p role="alert">
+              {localize(
+                browse ? 'com_ui_workspace_link_error' : 'com_ui_project_workspace_attach_error',
+              )}
+            </p>
           )}
         </form>
       )}

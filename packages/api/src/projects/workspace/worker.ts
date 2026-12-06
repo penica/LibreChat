@@ -62,25 +62,24 @@ export function createWorkspaceCleanup(
       try {
         const token = randomUUID();
         const startedAt = new Date();
-        if (
-          !(await storage.beginProjectWorkspacePurge(
-            key,
-            project,
-            now,
-            new Date(Math.max(startedAt.getTime(), now.getTime()) + config.leaseMs),
-            token,
-          ))
-        ) {
-          continue;
-        }
+        const action = await storage.beginProjectWorkspacePurge(
+          key,
+          project,
+          now,
+          new Date(Math.max(startedAt.getTime(), now.getTime()) + config.leaseMs),
+          token,
+        );
+        if (!action) continue;
         if (!(await storage.canPurgeWorkspaceProject(projectId, tenantId, deadline))) {
           onError(new Error('Archived project did not match its workspace cleanup claim'));
           continue;
         }
-        const outcome = await purge({ ...project, root: config.root, path, origin, identity });
-        if (outcome === 'retry' || outcome === 'replaced') {
-          onError(new Error('Managed workspace cleanup deferred'));
-          continue;
+        if (action === 'remove') {
+          const outcome = await purge({ ...project, root: config.root, path, origin, identity });
+          if (outcome === 'retry' || outcome === 'replaced') {
+            onError(new Error('Managed workspace cleanup deferred'));
+            continue;
+          }
         }
         if (await storage.finalizeExpiredWorkspaceProject(projectId, tenantId, deadline)) {
           await storage.finishProjectWorkspacePurge(key, project, token);

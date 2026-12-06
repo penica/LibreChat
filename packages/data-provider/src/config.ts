@@ -5480,6 +5480,8 @@ export const projectWorkspaceConfigSchema = z
     }),
     /** Expose eligible directory names under this root to authenticated users. Defaults to off. */
     browseEnabled: z.boolean().optional(),
+    /** Folder names returned per browse request. Defaults to 50. */
+    browsePageSize: z.number().int().positive().max(200).optional(),
     /** Number of days a deleted project can be restored before workspace cleanup. */
     retentionDays: z.number().int().positive().max(3650).default(30),
     /** Maximum bytes read or written by one project workspace tool call. */

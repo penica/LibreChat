@@ -101,18 +101,90 @@ describe('project workspace registry', () => {
     await methods.scheduleProjectWorkspaceDeletion(root, project, expiry);
     expect(await methods.restoreProjectWorkspace(root, project, expiry)).toBe(false);
     expect(await methods.beginProjectWorkspacePurge(root, project, expiry, lease, 'first')).toBe(
-      true,
+      'remove',
     );
     expect(await methods.beginProjectWorkspacePurge(root, project, expiry, lease, 'other')).toBe(
       false,
     );
     expect(await methods.reserveProjectWorkspace(root, other, 'docs', 'other')).toBe(false);
     expect(await methods.beginProjectWorkspacePurge(root, project, lease, retry, 'retry')).toBe(
-      true,
+      'remove',
     );
     expect(await methods.finishProjectWorkspacePurge(root, project, 'first')).toBe(false);
     expect(await methods.finishProjectWorkspacePurge(root, project, 'retry')).toBe(true);
     expect(await methods.reserveProjectWorkspace(root, other, 'docs', 'other')).toBe(true);
+  });
+
+  it('reads legacy claims and persists one folder with independent references on the next write', async () => {
+    const collection = mongoose.connection.db!.collection<{ _id: string; [key: string]: unknown }>(
+      'projectworkspaces',
+    );
+    await collection.insertOne({
+      _id: root,
+      revision: 1,
+      claims: [{ ...project, path: 'docs', state: { phase: 'active', ...folder } }],
+    });
+    await expect(methods.getProjectWorkspace(root, project)).resolves.toMatchObject({
+      state: folder,
+    });
+    await expect(
+      methods.listSelectableWorkspacePaths(root, ['docs', 'docs/child', 'src']),
+    ).resolves.toEqual([true, false, true]);
+    await methods.reserveProjectWorkspace(root, other, 'docs', 'shared', true);
+    await methods.activateProjectWorkspace(root, other, 'shared', { ...folder, origin: 'linked' });
+    const row = await collection.findOne({ _id: root });
+    expect(row?.claims).toBeUndefined();
+    expect(row?.folders).toEqual([
+      {
+        path: 'docs',
+        metadata: folder,
+        references: [
+          { ...project, state: { phase: 'active' } },
+          { ...other, state: { phase: 'active' } },
+        ],
+      },
+    ]);
+  });
+
+  it('shares one managed folder and elects exactly one physical purge for competing expiries', async () => {
+    await attach();
+    await expect(
+      methods.reserveProjectWorkspace(root, other, 'docs', 'shared', true),
+    ).resolves.toBe(true);
+    await expect(
+      methods.activateProjectWorkspace(root, other, 'shared', { ...folder, origin: 'linked' }),
+    ).resolves.toBe(true);
+    await expect(methods.getProjectWorkspace(root, other)).resolves.toMatchObject({
+      state: folder,
+    });
+    await methods.scheduleProjectWorkspaceDeletion(root, project, expiry);
+    await methods.scheduleProjectWorkspaceDeletion(root, other, expiry);
+    const actions = await Promise.all([
+      methods.beginProjectWorkspacePurge(root, project, expiry, lease, 'one'),
+      methods.beginProjectWorkspacePurge(root, other, expiry, lease, 'two'),
+    ]);
+    expect(actions.sort()).toEqual(['detach', 'remove']);
+    await expect(
+      methods.reserveProjectWorkspace(root, { ...project, projectId: 'new' }, 'docs', 'new', true),
+    ).resolves.toBe(false);
+  });
+
+  it('never removes a shared folder still referenced by an active project', async () => {
+    await attach();
+    await methods.reserveProjectWorkspace(root, other, 'docs', 'shared', true);
+    await methods.activateProjectWorkspace(root, other, 'shared', { ...folder, origin: 'linked' });
+    await methods.scheduleProjectWorkspaceDeletion(root, project, expiry);
+    await expect(
+      methods.beginProjectWorkspacePurge(root, project, expiry, lease, 'one'),
+    ).resolves.toBe('detach');
+    await methods.finishProjectWorkspacePurge(root, project, 'one');
+    await expect(methods.getProjectWorkspace(root, other)).resolves.toMatchObject({
+      state: folder,
+    });
+    await methods.scheduleProjectWorkspaceDeletion(root, other, expiry);
+    await expect(
+      methods.beginProjectWorkspacePurge(root, other, expiry, lease, 'two'),
+    ).resolves.toBe('remove');
   });
 
   it('scopes, expires, supersedes and consumes delete reviews exactly once', async () => {

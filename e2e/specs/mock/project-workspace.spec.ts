@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import cleanupUser from '../../setup/cleanupUser';
 import { getSecondaryE2EUser } from '../../setup/users.mock';
@@ -12,6 +12,8 @@ import {
 } from './helpers';
 
 const root = process.env.E2E_PROJECT_WORKSPACE_ROOT;
+const browse = process.env.E2E_PROJECT_WORKSPACE_BROWSE === '1';
+const attachLabel = browse ? 'Create folder' : 'Attach folder';
 
 test.describe('server project workspace', () => {
   test.skip(!root, 'Set E2E_PROJECT_WORKSPACE_ROOT to a disposable server directory');
@@ -40,7 +42,7 @@ test.describe('server project workspace', () => {
     try {
       await page.goto(url);
       await page.getByLabel('Folder path', { exact: true }).fill(folder);
-      await page.getByRole('button', { name: 'Attach folder', exact: true }).click();
+      await page.getByRole('button', { name: attachLabel, exact: true }).click();
       await expect(page.getByText(folder, { exact: true })).toBeVisible();
 
       await page.goto(`/c/new?projectId=${encodeURIComponent(project._id)}`);
@@ -117,7 +119,7 @@ test.describe('server project workspace', () => {
       expect(registered.ok()).toBeTruthy();
       await page.goto(url);
       await page.getByLabel('Folder path', { exact: true }).fill(folder);
-      await page.getByRole('button', { name: 'Attach folder', exact: true }).click();
+      await page.getByRole('button', { name: attachLabel, exact: true }).click();
       await expect(page.getByText(folder, { exact: true })).toBeVisible();
 
       // Create an owner-only conversation within the workspace.
@@ -180,6 +182,76 @@ test.describe('server project workspace', () => {
       await closeContext(context);
       await request.delete(`/api/projects/${project._id}`, { headers });
       await cleanupUser(member);
+    }
+  });
+
+  test('browses and links the same existing nested folder to two projects', async ({
+    page,
+    request,
+  }) => {
+    test.skip(!browse, 'Enable the folder browser with E2E_PROJECT_WORKSPACE_BROWSE=1');
+    if (!root) throw new Error('Workspace root is not configured');
+    test.setTimeout(120_000);
+    const parent = `z-picker-${randomUUID()}`;
+    const path = `${parent}/notes`;
+    const file = join(root, path, 'sentinel.txt');
+    await Promise.all(
+      ['a-picker', 'b-picker', path].map((dir) => mkdir(join(root, dir), { recursive: true })),
+    );
+    await writeFile(file, 'original content');
+
+    await page.goto('/projects');
+    const token = await getAccessToken(page);
+    if (!token) throw new Error('Workspace test account is not signed in');
+    const headers = { Authorization: `Bearer ${token}` };
+    const list = await request.get('/api/projects/workspaces/folders', { headers });
+    expect(list.ok()).toBeTruthy();
+    expect(JSON.stringify(await list.json())).not.toContain(root);
+    expect((await request.get('/api/projects/workspaces/folders')).status()).toBe(401);
+
+    const projects: string[] = [];
+    try {
+      for (const suffix of ['first', 'second']) {
+        const response = await request.post('/api/projects', {
+          headers,
+          data: { name: `Picker ${suffix}` },
+        });
+        expect(response.status()).toBe(201);
+        const { _id } = (await response.json()) as { _id: string };
+        projects.push(_id);
+        await page.goto(`/projects/${_id}`);
+        const button = page.getByRole('button', { name: 'Browse folders', exact: true });
+        await button.focus();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        const open = dialog.getByRole('button', { name: `Open ${parent}`, exact: true });
+        const more = dialog.getByRole('button', { name: 'Load more', exact: true });
+        await expect(more).toBeVisible();
+        while ((await more.isVisible()) && !(await open.isVisible())) {
+          await Promise.all([
+            page.waitForResponse(
+              (response) =>
+                response.url().includes('/api/projects/workspaces/folders?') &&
+                response.url().includes('cursor='),
+            ),
+            more.click(),
+          ]);
+          await expect
+            .poll(async () => !(await more.isVisible()) || (await more.isEnabled()))
+            .toBe(true);
+        }
+        await open.click();
+        await expect(dialog.getByText('sentinel.txt')).toHaveCount(0);
+        await dialog.getByRole('button', { name: 'Select notes', exact: true }).click();
+        await expect(dialog.getByText(`Selected folder: ${path}`)).toBeVisible();
+        await dialog.getByRole('button', { name: 'Link existing folder', exact: true }).click();
+        await expect(dialog).toBeHidden();
+        await expect(page.getByText(path, { exact: true })).toBeVisible();
+      }
+      expect(await readFile(file, 'utf8')).toBe('original content');
+    } finally {
+      for (const id of projects) await request.delete(`/api/projects/${id}`, { headers });
     }
   });
 });

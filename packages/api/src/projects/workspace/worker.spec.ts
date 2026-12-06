@@ -13,7 +13,7 @@ function setup() {
     getProjectWorkspace: jest.fn().mockResolvedValue(null),
     scheduleProjectWorkspaceDeletion: jest.fn().mockResolvedValue(true),
     listDueProjectWorkspaces: jest.fn().mockResolvedValue([claim]),
-    beginProjectWorkspacePurge: jest.fn().mockResolvedValue(true),
+    beginProjectWorkspacePurge: jest.fn().mockResolvedValue('remove'),
     canPurgeWorkspaceProject: jest.fn().mockResolvedValue(true),
     finalizeExpiredWorkspaceProject: jest.fn().mockResolvedValue(true),
     finishProjectWorkspacePurge: jest.fn().mockResolvedValue(true),
@@ -47,6 +47,15 @@ describe('workspace cleanup worker', () => {
     expect(storage.finalizeExpiredWorkspaceProject.mock.invocationCallOrder[0]).toBeLessThan(
       storage.finishProjectWorkspacePurge.mock.invocationCallOrder[0],
     );
+  });
+
+  it('expires a nonlast reference without touching shared files', async () => {
+    const { storage, worker, purge } = setup();
+    storage.beginProjectWorkspacePurge.mockResolvedValueOnce('detach');
+    await worker.run(now);
+    expect(purge).not.toHaveBeenCalled();
+    expect(storage.finalizeExpiredWorkspaceProject).toHaveBeenCalled();
+    expect(storage.finishProjectWorkspacePurge).toHaveBeenCalled();
   });
 
   it('reconciles an archived project whose registry write was interrupted', async () => {

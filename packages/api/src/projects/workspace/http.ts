@@ -6,12 +6,14 @@ import { createWorkspaceDeletionReviews } from './review';
 import { createWorkspaceMembership } from './membership';
 import { createWorkspaceLifecycle } from './lifecycle';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { browseWorkspaceFolders } from './browse';
 
 type Storage = Parameters<typeof createWorkspaceAttachments>[0] &
   Parameters<typeof createWorkspaceLifecycle>[0] &
   Pick<ChatProjectMethods, 'listRecoverableWorkspaceProjects'> &
   Parameters<typeof createWorkspaceDeletionReviews>[0] &
-  Parameters<typeof createWorkspaceMembership>[0];
+  Parameters<typeof createWorkspaceMembership>[0] &
+  Parameters<typeof browseWorkspaceFolders>[0];
 
 interface WorkspaceRequest extends Request {
   config?: AppConfig;
@@ -76,6 +78,31 @@ export function createWorkspaceHandlers(
   }
 
   return {
+    async browse(req: WorkspaceRequest, res: Response): Promise<Response> {
+      const settings = req.config?.projects?.workspace;
+      if (!actor(req).id || !settings?.browseEnabled) {
+        return send(res, { ok: false, code: 'DISABLED' });
+      }
+      const { path = '', cursor } = req.query;
+      if (typeof path !== 'string' || (cursor !== undefined && typeof cursor !== 'string')) {
+        return send(res, { ok: false, code: 'INVALID_PATH' });
+      }
+      try {
+        return send(
+          res,
+          await browseWorkspaceFolders(
+            storage,
+            settings.root,
+            path,
+            cursor,
+            settings.browsePageSize ?? 50,
+          ),
+        );
+      } catch (error) {
+        return failed(res, error);
+      }
+    },
+
     async listShared(req: WorkspaceRequest, res: Response): Promise<Response> {
       const current = actor(req);
       const cursor = req.query.cursor;
@@ -255,16 +282,33 @@ export function createWorkspaceHandlers(
 
     async attach(req: WorkspaceRequest, res: Response): Promise<Response> {
       const { projectId } = req.params;
-      const root = req.config?.projects?.workspace?.root;
+      const settings = req.config?.projects?.workspace;
+      const root = settings?.root;
       if (!root || !validId(projectId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
-      const path = req.body?.path;
-      if (typeof path !== 'string' || Buffer.byteLength(path) > 4000) {
+      const { path, intent, selection } = req.body ?? {};
+      if (
+        typeof path !== 'string' ||
+        Buffer.byteLength(path) > 4000 ||
+        (intent !== undefined && intent !== 'link' && intent !== 'create') ||
+        (selection !== undefined &&
+          (intent !== 'link' || typeof selection !== 'string' || !/^[a-f0-9]{64}$/.test(selection)))
+      ) {
         return send(res, { ok: false, code: 'INVALID_PATH' });
       }
+      if (intent !== undefined && !settings?.browseEnabled) {
+        return send(res, { ok: false, code: 'DISABLED' });
+      }
       try {
-        const result = await attachment.attach(root, actor(req), projectId, path);
+        const result = await attachment.attach(
+          root,
+          actor(req),
+          projectId,
+          path,
+          intent,
+          selection,
+        );
         return send(
           res,
           result.ok ? { ok: true, value: { workspace: result.value } } : result,

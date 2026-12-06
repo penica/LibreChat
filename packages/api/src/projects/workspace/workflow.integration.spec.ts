@@ -178,4 +178,71 @@ linux('server-side project workspace lifecycle', () => {
     await expect(readFile(join(root, 'existing', 'keep'), 'utf8')).resolves.toBe('linked content');
     expect((await db.getConvo(collaborator, conversationId))?.chatProjectId).toBeUndefined();
   }, 30_000);
+
+  it('lets two independently owned projects use a managed folder without releasing it early', async () => {
+    const attachments = createWorkspaceAttachments(db);
+    const lifecycle = createWorkspaceLifecycle(db);
+    const first = await db.createChatProject(owner, { name: 'First reference' });
+    const second = await db.createChatProject(outsider, { name: 'Second reference' });
+    const one = { projectId: String(first._id), root, actor: { id: owner } };
+    const two = { projectId: String(second._id), root, actor: { id: outsider } };
+    await expect(
+      attachments.attach(root, one.actor, one.projectId, 'shared-managed', 'create'),
+    ).resolves.toMatchObject({ ok: true, value: { origin: 'created' } });
+    await expect(
+      attachments.attach(root, two.actor, two.projectId, 'shared-managed', 'link'),
+    ).resolves.toMatchObject({ ok: true, value: { origin: 'linked' } });
+    const oneChat = 'first-reference-chat';
+    const twoChat = 'second-reference-chat';
+    await seedChat(owner, oneChat, one.projectId);
+    await seedChat(outsider, twoChat, two.projectId);
+    const scope = {
+      root,
+      tenantId: null,
+      limits: { bytes: 64, entries: 10 },
+      deletionReviewTtlMs: 60_000,
+    };
+    const storage = { ...db, canUseProjects: async () => true };
+    const oneTools = await createProjectWorkspaceToolset(
+      { ...scope, user: owner, projectId: one.projectId, conversationId: oneChat },
+      storage,
+    );
+    const twoTools = await createProjectWorkspaceToolset(
+      { ...scope, user: outsider, projectId: two.projectId, conversationId: twoChat },
+      storage,
+    );
+    if (!oneTools || !twoTools) throw new Error('Expected tools for both projects');
+    const [write] = oneTools.load(
+      ['project_workspace_write'],
+      new Map(oneTools.definitions.map((definition) => [definition.name, definition])),
+    );
+    const [list] = twoTools.load(
+      ['project_workspace_list'],
+      new Map(twoTools.definitions.map((definition) => [definition.name, definition])),
+    );
+    await expect(
+      write.invoke({ path: 'seen-by-both', content: 'shared', mode: 'create' }),
+    ).resolves.toBe('{"bytes":6}');
+    await expect(list.invoke({})).resolves.toMatch('seen-by-both');
+    expect(await db.getConvo(outsider, oneChat)).toBeNull();
+
+    const errors: unknown[] = [];
+    const worker = createWorkspaceCleanup(
+      { root, intervalMs: 1000, leaseMs: 60_000, batchSize: 10 },
+      db,
+      (error) => errors.push(error),
+    );
+    const file = join(root, 'shared-managed', 'seen-by-both');
+    const later = new Date('2026-03-02T12:00:01Z');
+    await expect(lifecycle.remove(one, 1, time)).resolves.toMatchObject({ ok: true });
+    await expect(lifecycle.restore(one, time)).resolves.toMatchObject({ ok: true });
+    await expect(lifecycle.remove(one, 1, time)).resolves.toMatchObject({ ok: true });
+    await worker.run(later);
+    await expect(readFile(file, 'utf8')).resolves.toBe('shared');
+    await expect(list.invoke({})).resolves.toMatch('seen-by-both');
+    await expect(lifecycle.remove(two, 1, later)).resolves.toMatchObject({ ok: true });
+    await worker.run(new Date('2026-03-04T12:00:00Z'));
+    await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(errors).toEqual([]);
+  }, 30_000);
 });
