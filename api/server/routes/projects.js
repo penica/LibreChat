@@ -36,6 +36,6 @@ router.post('/:projectId/files', configMiddleware, handlers.addProjectFile);
 router.delete('/:projectId/files/:fileId', handlers.removeProjectFile);
 router.get('/:projectId', handlers.getProject);
 router.patch('/:projectId', configMiddleware, handlers.updateProject);
-router.delete('/:projectId', handlers.deleteProject);
+router.delete('/:projectId', configMiddleware, handlers.deleteProject);
 
 module.exports = router;

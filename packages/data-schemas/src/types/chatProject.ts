@@ -20,4 +20,6 @@ export interface IChatProject {
   slot?: number;
 }
 
-export interface IChatProjectDocument extends Omit<IChatProject, '_id'>, Document {}
+export interface IChatProjectDocument extends Omit<IChatProject, '_id'>, Document {
+  workspaceMutation?: string;
+}

@@ -10,6 +10,8 @@ const project = { name: 'Docs', user: owner.id, conversationCount: 0, tenantId: 
 function storage() {
   return {
     getChatProject: jest.fn().mockResolvedValue(project),
+    acquireProjectWorkspaceMutation: jest.fn().mockResolvedValue(true),
+    releaseProjectWorkspaceMutation: jest.fn().mockResolvedValue(undefined),
     getProjectWorkspace: jest.fn().mockResolvedValue(null),
     reserveProjectWorkspace: jest.fn().mockResolvedValue(true),
     activateProjectWorkspace: jest.fn().mockResolvedValue(true),
@@ -47,6 +49,18 @@ linux('project workspace attachment', () => {
       });
     }
     expect(db.reserveProjectWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('does not reserve a folder if a competing project mutation won', async () => {
+    const db = storage();
+    db.acquireProjectWorkspaceMutation.mockResolvedValueOnce(false);
+    const attachments = createWorkspaceAttachments(db);
+    await expect(attachments.attach(root, owner, projectId, 'docs')).resolves.toEqual({
+      ok: false,
+      code: 'CONFLICT',
+    });
+    expect(db.reserveProjectWorkspace).not.toHaveBeenCalled();
+    expect(db.releaseProjectWorkspaceMutation).not.toHaveBeenCalled();
   });
 
   it('creates an owned folder and exposes only its relative location', async () => {
@@ -93,5 +107,6 @@ linux('project workspace attachment', () => {
     const attachments = createWorkspaceAttachments(db);
     await expect(attachments.attach(root, owner, projectId, 'docs')).rejects.toThrow();
     expect(db.releaseProjectWorkspaceReservation).not.toHaveBeenCalled();
+    expect(db.releaseProjectWorkspaceMutation).toHaveBeenCalledTimes(1);
   });
 });

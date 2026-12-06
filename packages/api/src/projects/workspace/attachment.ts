@@ -11,7 +11,10 @@ type Storage = Pick<
   | 'activateProjectWorkspace'
   | 'releaseProjectWorkspaceReservation'
 > &
-  Pick<ChatProjectMethods, 'getChatProject'>;
+  Pick<
+    ChatProjectMethods,
+    'getChatProject' | 'acquireProjectWorkspaceMutation' | 'releaseProjectWorkspaceMutation'
+  >;
 
 type Actor = { id: string; tenantId?: string | null };
 type Folder = { path: string; origin: 'created' | 'linked' };
@@ -80,35 +83,43 @@ export function createWorkspaceAttachments(storage: Storage) {
       const key = workspaceRootKey(root);
       const project = { projectId, tenantId: actor.tenantId || null };
       const token = randomUUID();
-      if (!(await storage.reserveProjectWorkspace(key, project, path, token))) {
+      if (!(await storage.acquireProjectWorkspaceMutation(actor.id, projectId, token))) {
         return { ok: false, code: 'CONFLICT' };
       }
 
-      if (!(await owns(actor, projectId))) {
-        await storage.releaseProjectWorkspaceReservation(key, project, token);
-        return { ok: false, code: 'PROJECT_NOT_FOUND' };
-      }
-      const opened = await withWorkspace(root, path, { create: true }, async (_, data) => data);
-      if (!opened.ok) {
-        await storage.releaseProjectWorkspaceReservation(key, project, token);
-        return {
-          ok: false,
-          code: opened.code === 'INVALID_PATH' ? 'INVALID_PATH' : 'UNAVAILABLE',
-        };
-      }
+      try {
+        if (!(await storage.reserveProjectWorkspace(key, project, path, token))) {
+          return { ok: false, code: 'CONFLICT' };
+        }
 
-      const origin = opened.value.created ? 'created' : 'linked';
-      // Keep the reservation if activation throws: its write may have succeeded, and the
-      // directory must not be made available to another project on an uncertain outcome.
-      if (
-        !(await storage.activateProjectWorkspace(key, project, token, {
-          origin,
-          identity: opened.value.identity,
-        }))
-      ) {
-        return { ok: false, code: 'CONFLICT' };
+        if (!(await owns(actor, projectId))) {
+          await storage.releaseProjectWorkspaceReservation(key, project, token);
+          return { ok: false, code: 'PROJECT_NOT_FOUND' };
+        }
+        const opened = await withWorkspace(root, path, { create: true }, async (_, data) => data);
+        if (!opened.ok) {
+          await storage.releaseProjectWorkspaceReservation(key, project, token);
+          return {
+            ok: false,
+            code: opened.code === 'INVALID_PATH' ? 'INVALID_PATH' : 'UNAVAILABLE',
+          };
+        }
+
+        const origin = opened.value.created ? 'created' : 'linked';
+        // Keep the reservation if activation throws: its write may have succeeded, and the
+        // directory must not be made available to another project on an uncertain outcome.
+        if (
+          !(await storage.activateProjectWorkspace(key, project, token, {
+            origin,
+            identity: opened.value.identity,
+          }))
+        ) {
+          return { ok: false, code: 'CONFLICT' };
+        }
+        return { ok: true, value: { path, origin } };
+      } finally {
+        await storage.releaseProjectWorkspaceMutation(actor.id, projectId, token);
       }
-      return { ok: true, value: { path, origin } };
     },
   };
 }

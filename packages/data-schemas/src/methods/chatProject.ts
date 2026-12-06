@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   mbToBytes,
   FileContext,
@@ -74,7 +75,13 @@ export interface ChatProjectMethods {
     input: UpdateChatProjectInput,
     limits?: Partial<ChatProjectLimits>,
   ): Promise<IChatProject | null>;
-  deleteChatProject(user: string, projectId: string): Promise<DeleteChatProjectResult>;
+  acquireProjectWorkspaceMutation(user: string, projectId: string, token: string): Promise<boolean>;
+  releaseProjectWorkspaceMutation(user: string, projectId: string, token: string): Promise<void>;
+  deleteChatProject(
+    user: string,
+    projectId: string,
+    options?: { workspaceGuard?: boolean },
+  ): Promise<DeleteChatProjectResult>;
   deleteUserChatProjects(user: string): Promise<number>;
   addChatProjectFile(
     user: string,
@@ -104,6 +111,7 @@ export type ChatProjectLimits = Pick<
 >;
 
 export type ChatProjectErrorCode =
+  | 'CHAT_PROJECT_BUSY'
   | 'CHAT_PROJECT_LIMIT'
   | 'CHAT_PROJECT_FILES_OFF'
   | 'CHAT_PROJECT_FILE_TOO_LARGE'
@@ -812,9 +820,43 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     return project ?? getChatProject(user, projectId);
   }
 
+  async function acquireProjectWorkspaceMutation(
+    user: string,
+    projectId: string,
+    token: string,
+  ): Promise<boolean> {
+    if (!isValidObjectIdString(projectId)) {
+      return false;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const result = await ChatProject.updateOne(
+      { _id: new mongoose.Types.ObjectId(projectId), user, workspaceMutation: { $exists: false } },
+      { $set: { workspaceMutation: token } },
+      { timestamps: false },
+    );
+    return result.modifiedCount === 1;
+  }
+
+  async function releaseProjectWorkspaceMutation(
+    user: string,
+    projectId: string,
+    token: string,
+  ): Promise<void> {
+    if (!isValidObjectIdString(projectId)) {
+      return;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    await ChatProject.updateOne(
+      { _id: new mongoose.Types.ObjectId(projectId), user, workspaceMutation: token },
+      { $unset: { workspaceMutation: '' } },
+      { timestamps: false },
+    );
+  }
+
   async function deleteChatProject(
     user: string,
     projectId: string,
+    options?: { workspaceGuard?: boolean },
   ): Promise<DeleteChatProjectResult> {
     if (!isValidObjectIdString(projectId)) {
       return { deletedCount: 0, modifiedCount: 0 };
@@ -823,21 +865,36 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
     const Conversation = mongoose.models.Conversation as Model<IConversation>;
     const projectFilter = { _id: new mongoose.Types.ObjectId(projectId), user };
-    const project = await ChatProject.findOne(projectFilter).select('_id').lean<IChatProject>();
-    if (!project) {
+    const token = options?.workspaceGuard ? randomUUID() : null;
+    if (token) {
+      if (!(await acquireProjectWorkspaceMutation(user, projectId, token))) {
+        if (await ChatProject.exists(projectFilter)) {
+          throw new ChatProjectError('CHAT_PROJECT_BUSY', 'Project operation in progress');
+        }
+        return { deletedCount: 0, modifiedCount: 0 };
+      }
+    } else if (!(await ChatProject.exists(projectFilter))) {
       return { deletedCount: 0, modifiedCount: 0 };
     }
 
-    const conversationResult = await Conversation.updateMany(
-      { user, chatProjectId: projectId },
-      { $unset: { chatProjectId: '' } },
-    );
-    const deleteResult = await ChatProject.deleteOne(projectFilter);
+    try {
+      const conversationResult = await Conversation.updateMany(
+        { user, chatProjectId: projectId },
+        { $unset: { chatProjectId: '' } },
+      );
+      const deleteResult = await ChatProject.deleteOne(
+        token ? { ...projectFilter, workspaceMutation: token } : projectFilter,
+      );
 
-    return {
-      deletedCount: deleteResult.deletedCount ?? 0,
-      modifiedCount: conversationResult.modifiedCount ?? 0,
-    };
+      return {
+        deletedCount: deleteResult.deletedCount ?? 0,
+        modifiedCount: conversationResult.modifiedCount ?? 0,
+      };
+    } finally {
+      if (token) {
+        await releaseProjectWorkspaceMutation(user, projectId, token);
+      }
+    }
   }
 
   /** Account erasure: the user's conversations are deleted first, so no chat keeps a pointer. */
@@ -909,6 +966,8 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     getChatProject,
     listChatProjects,
     updateChatProject,
+    acquireProjectWorkspaceMutation,
+    releaseProjectWorkspaceMutation,
     deleteChatProject,
     deleteUserChatProjects,
     addChatProjectFile,

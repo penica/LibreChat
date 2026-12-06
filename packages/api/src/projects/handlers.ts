@@ -37,6 +37,7 @@ const PROJECT_FILE_UNAVAILABLE = 'Project file unavailable';
 const PROJECT_FILE_LIMIT_REACHED = 'Project file limit reached';
 /** The status each `projects` refusal answers with; the client maps the code to its copy. */
 const PROJECT_REFUSAL_STATUS: Record<ChatProjectErrorCode, number> = {
+  CHAT_PROJECT_BUSY: 409,
   CHAT_PROJECT_LIMIT: 409,
   CHAT_PROJECT_FILES_OFF: 403,
   CHAT_PROJECT_FILE_TOO_LARGE: 400,
@@ -481,12 +482,18 @@ export function createProjectHandlers(deps: ProjectHandlerDependencies): {
     }
 
     try {
-      const result = await deps.deleteChatProject(getUserId(req), projectId);
+      const user = getUserId(req);
+      const result = req.config?.projects?.workspace
+        ? await deps.deleteChatProject(user, projectId, { workspaceGuard: true })
+        : await deps.deleteChatProject(user, projectId);
       if (!result.deletedCount) {
         return res.status(404).json({ error: PROJECT_NOT_FOUND });
       }
       return res.status(200).json(result);
     } catch (error) {
+      if (error instanceof ChatProjectError && error.code === 'CHAT_PROJECT_BUSY') {
+        return res.status(409).json({ error: error.message, code: error.code });
+      }
       logger.error('[projects] Error deleting project', error);
       return res.status(500).json({ error: 'Error deleting project' });
     }

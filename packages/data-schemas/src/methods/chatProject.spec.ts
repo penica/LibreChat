@@ -508,6 +508,24 @@ describe('ChatProject methods', () => {
     expect(refreshedSecond?.conversationCount).toBe(1);
   });
 
+  it('refuses guarded project deletion while an attachment owns the mutation', async () => {
+    const owner = 'workspace-owner';
+    const project = await methods.createChatProject(owner, { name: 'Workspace' });
+    const id = project._id!.toString();
+    expect(await methods.acquireProjectWorkspaceMutation(owner, id, 'attach')).toBe(true);
+    await methods.releaseProjectWorkspaceMutation(owner, id, 'wrong-token');
+
+    await expect(
+      methods.deleteChatProject(owner, id, { workspaceGuard: true }),
+    ).rejects.toMatchObject({ code: 'CHAT_PROJECT_BUSY' });
+    expect(await methods.getChatProject(owner, id)).not.toBeNull();
+
+    await methods.releaseProjectWorkspaceMutation(owner, id, 'attach');
+    await expect(
+      methods.deleteChatProject(owner, id, { workspaceGuard: true }),
+    ).resolves.toMatchObject({ deletedCount: 1 });
+  });
+
   it('deleting a project unassigns chats instead of deleting them', async () => {
     const project = await methods.createChatProject(user, { name: 'Delete me' });
     await createConversation(user, 'convo-1', 'First');

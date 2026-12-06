@@ -57,6 +57,8 @@ const chatProjectSchema: Schema<IChatProjectDocument> = new Schema<IChatProjectD
       type: String,
       index: true,
     },
+    /** Serializes workspace attachment with project deletion. Never returned to clients. */
+    workspaceMutation: { type: String, select: false },
     /** Claimed only while `projects.maxProjectsPerUser` is set; see the index below. */
     slot: {
       type: Number,
