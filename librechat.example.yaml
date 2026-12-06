@@ -73,6 +73,7 @@ projects:
   #   maxToolFileBytes: 65536
   #   maxToolEntries: 200
   #   deletionReviewTtlMs: 900000
+  #   maxCollaborators: 20
   #   cleanupIntervalMs: 60000
   #   cleanupLeaseMs: 600000
   #   cleanupBatchSize: 20

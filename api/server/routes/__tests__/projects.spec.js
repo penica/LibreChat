@@ -38,6 +38,10 @@ jest.mock('@librechat/api', () => ({
   createProjectHandlers: mockCreateProjectHandlers,
   createWorkspaceHandlers: () => ({
     listDeleted: mockHandler,
+    listShared: mockHandler,
+    listMembers: mockHandler,
+    addMember: mockHandler,
+    removeMember: mockHandler,
     listReviews: mockHandler,
     decideReview: mockHandler,
     get: mockHandler,
@@ -108,7 +112,7 @@ const routeCases = [
     name: 'get projects',
     method: 'get',
     path: '/api/projects/project-id',
-    resolvesConfig: false,
+    resolvesConfig: true,
   },
   {
     name: 'update projects',

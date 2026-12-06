@@ -5483,6 +5483,8 @@ export const projectWorkspaceConfigSchema = z
     maxToolEntries: z.number().int().positive().max(2000).default(200),
     /** Time a pending workspace deletion can be reviewed. */
     deletionReviewTtlMs: z.number().int().min(60_000).max(86_400_000).default(900_000),
+    /** Maximum collaborators a project owner may grant workspace access to. */
+    maxCollaborators: z.number().int().positive().max(100).default(20),
     /** Delay between server-side cleanup sweeps. */
     cleanupIntervalMs: z.number().int().min(1000).max(86_400_000).default(60_000),
     /** Time before another worker can retry an interrupted cleanup. */

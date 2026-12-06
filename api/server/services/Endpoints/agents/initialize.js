@@ -690,7 +690,11 @@ const initializeClientWithProvider = async ({
     { req, endpointOption, conversationId, conversationPromise: requestConversationPromise },
     {
       getConvo: db.getConvo,
-      getChatProject: db.getChatProject,
+      getChatProject: async (user, id) =>
+        (await db.getChatProject(user, id)) ??
+        (req.config?.projects?.workspace && req._agentEventBindingParentConversationId == null
+          ? db.getCollaborativeChatProject(user, req.user.tenantId || null, id)
+          : null),
       getProjectFiles: db.getProjectFiles,
       canUseProjects: projectsAccessFor(req.user, db),
       projectsConfig: req.config?.projects,

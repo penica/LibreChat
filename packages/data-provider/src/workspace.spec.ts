@@ -13,6 +13,7 @@ describe('project workspace configuration', () => {
       maxToolFileBytes: 65_536,
       maxToolEntries: 200,
       deletionReviewTtlMs: 900_000,
+      maxCollaborators: 20,
       cleanupIntervalMs: 60_000,
       cleanupLeaseMs: 600_000,
       cleanupBatchSize: 20,

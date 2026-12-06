@@ -109,6 +109,7 @@ const {
   getMessages,
   getConvo,
   getChatProject,
+  getCollaborativeChatProject,
   getProjectFiles,
   getRoleByName,
   getAgentEventActorSnapshot,
@@ -996,7 +997,11 @@ const ResumableAgentController = async (req, res, next, initializeClient, genera
     isNewConvo,
     conversationAnchorPromise,
     getConvo: (user, id) => getConvo(user, id, { omitMessages: true }),
-    getChatProject,
+    getChatProject: async (user, id) =>
+      (await getChatProject(user, id)) ??
+      (req.config?.projects?.workspace && req._agentEventBindingParentConversationId == null
+        ? getCollaborativeChatProject(user, req.user.tenantId || null, id)
+        : null),
     getProjectFiles,
     canUseProjects: projectsAccessFor(req.user, { getRoleByName }),
     projectsConfig: req.config?.projects,

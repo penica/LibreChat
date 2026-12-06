@@ -85,6 +85,11 @@ export interface ChatProjectMethods {
     tenantId: string | null,
     projectId: string,
   ): Promise<IChatProject | null>;
+  listSharedWorkspaceProjects(
+    user: string,
+    tenantId: string | null,
+    cursor?: string,
+  ): Promise<{ projects: { id: string; name: string }[]; nextCursor: string | null }>;
   listWorkspaceCollaboratorIds(
     owner: string,
     tenantId: string | null,
@@ -949,6 +954,25 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     return shared ? { ...shared, conversationCount: 0 } : null;
   }
 
+  async function listSharedWorkspaceProjects(user: string, tenantId: string | null, cursor?: string) {
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const limit = normalizeLimit();
+    const rows = await ChatProject.find({
+      tenantId,
+      workspaceCollaborators: user,
+      workspaceDeleteAfter: { $exists: false },
+      ...(cursor && isValidObjectIdString(cursor)
+        ? { _id: { $lt: new mongoose.Types.ObjectId(cursor) } }
+        : {}),
+    })
+      .sort({ _id: -1 })
+      .select('name')
+      .limit(limit + 1)
+      .lean<{ _id: Types.ObjectId; name: string }[]>();
+    const projects = rows.slice(0, limit).map((row) => ({ id: row._id.toString(), name: row.name }));
+    return { projects, nextCursor: rows.length > limit ? (projects.at(-1)?.id ?? null) : null };
+  }
+
   async function listWorkspaceCollaboratorIds(owner: string, tenantId: string | null, projectId: string) {
     if (!isValidObjectIdString(projectId)) {
       return null;
@@ -1152,7 +1176,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
     const Conversation = mongoose.models.Conversation as Model<IConversation>;
     await Conversation.updateMany(
-      { tenantId, user: project.user, chatProjectId: projectId },
+      { tenantId, chatProjectId: projectId },
       { $unset: { chatProjectId: '' } },
     );
     const result = await ChatProject.deleteOne({
@@ -1286,7 +1310,8 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
       }
       const project = await ChatProject.findOne({
         _id: new mongoose.Types.ObjectId(normalizedProjectId),
-        user,
+        tenantId: conversation.tenantId || null,
+        $or: [{ user }, { workspaceCollaborators: user }],
         workspaceDeleteAfter: { $exists: false },
       })
         .select('_id')
@@ -1332,6 +1357,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     updateChatProject,
     getWorkspaceProjectAccess,
     getCollaborativeChatProject,
+    listSharedWorkspaceProjects,
     listWorkspaceCollaboratorIds,
     addWorkspaceCollaborator,
     removeWorkspaceCollaborator,

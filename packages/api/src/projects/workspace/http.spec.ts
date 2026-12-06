@@ -14,6 +14,12 @@ function setup() {
   const storage = {
     getChatProject: jest.fn(),
     getWorkspaceProjectAccess: jest.fn(),
+    listWorkspaceCollaboratorIds: jest.fn(),
+    listSharedWorkspaceProjects: jest.fn(),
+    addWorkspaceCollaborator: jest.fn(),
+    removeWorkspaceCollaborator: jest.fn(),
+    findUser: jest.fn(),
+    findUsers: jest.fn(),
     getConvo: jest.fn(),
     saveWorkspaceDeletionReview: jest.fn(),
     listWorkspaceDeletionReviews: jest.fn(),

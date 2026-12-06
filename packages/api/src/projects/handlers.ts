@@ -79,6 +79,7 @@ type ProjectHandlerDependencies = Pick<
   | 'addChatProjectFile'
   | 'removeChatProjectFile'
 > & {
+  getCollaborativeChatProject?: ChatProjectMethods['getCollaborativeChatProject'];
   isRagEnabled?: () => boolean;
   getProjectFiles: GetProjectFiles;
   getAvailableProjectFiles: (
@@ -267,11 +268,22 @@ export function createProjectHandlers(deps: ProjectHandlerDependencies): {
     }
 
     try {
-      const project = await deps.getChatProject(getUserId(req), projectId);
-      if (!project) {
-        return res.status(404).json({ error: PROJECT_NOT_FOUND });
+      const user = getUserId(req);
+      const project = await deps.getChatProject(user, projectId);
+      if (project) {
+        return res.status(200).json(project);
       }
-      return res.status(200).json(project);
+      if (req.config?.projects?.workspace) {
+        const shared = await deps.getCollaborativeChatProject?.(
+          user,
+          req.user?.tenantId || null,
+          projectId,
+        );
+        if (shared) {
+          return res.status(200).json({ ...shared, workspaceRole: 'collaborator' });
+        }
+      }
+      return res.status(404).json({ error: PROJECT_NOT_FOUND });
     } catch (error) {
       logger.error('[projects] Error getting project', error);
       return res.status(500).json({ error: 'Error getting project' });

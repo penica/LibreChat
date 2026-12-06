@@ -2607,7 +2607,7 @@ export function createConversationMethods(
           const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
           const project = await ChatProject.exists({
             _id: new mongoose.Types.ObjectId(candidate),
-            user: userId,
+            $or: [{ user: userId }, { workspaceCollaborators: userId }],
             workspaceDeleteAfter: { $exists: false },
           }).session(deps?.saveSession ?? null);
           if (project != null) {
@@ -2848,7 +2848,7 @@ export function createConversationMethods(
           const [project, verified] = await Promise.all([
             ChatProject.exists({
               _id: new mongoose.Types.ObjectId(id),
-              user: userId,
+              $or: [{ user: userId }, { workspaceCollaborators: userId }],
               tenantId: strictProject.tenantId,
               workspaceDeleteAfter: { $exists: false },
             }).session(deps?.saveSession ?? null),

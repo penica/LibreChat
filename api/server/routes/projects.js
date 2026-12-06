@@ -15,6 +15,7 @@ const handlers = createProjectHandlers({
   listChatProjects: db.listChatProjects,
   createChatProject: db.createChatProject,
   getChatProject: db.getChatProject,
+  getCollaborativeChatProject: db.getCollaborativeChatProject,
   updateChatProject: db.updateChatProject,
   deleteChatProject: db.deleteChatProject,
   assignConversationToProject: db.assignConversationToProject,
@@ -36,13 +37,17 @@ router.get('/:projectId/files/available', handlers.listAvailableProjectFiles);
 router.get('/:projectId/files', handlers.listProjectFiles);
 router.post('/:projectId/files', configMiddleware, handlers.addProjectFile);
 router.delete('/:projectId/files/:fileId', handlers.removeProjectFile);
+router.get('/workspaces/shared', configMiddleware, workspace.listShared);
 router.get('/workspaces/deleted', configMiddleware, workspace.listDeleted);
+router.get('/:projectId/workspace/members', configMiddleware, workspace.listMembers);
+router.post('/:projectId/workspace/members', configMiddleware, workspace.addMember);
+router.delete('/:projectId/workspace/members/:memberId', configMiddleware, workspace.removeMember);
 router.get('/:projectId/workspace/reviews', configMiddleware, workspace.listReviews);
 router.post('/:projectId/workspace/reviews/:requestId', configMiddleware, workspace.decideReview);
 router.get('/:projectId/workspace', configMiddleware, workspace.get);
 router.post('/:projectId/workspace', configMiddleware, workspace.attach);
 router.post('/:projectId/workspace/restore', configMiddleware, workspace.restore);
-router.get('/:projectId', handlers.getProject);
+router.get('/:projectId', configMiddleware, handlers.getProject);
 router.patch('/:projectId', configMiddleware, handlers.updateProject);
 router.delete('/:projectId', configMiddleware, workspace.remove);
 
