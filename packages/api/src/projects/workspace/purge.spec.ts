@@ -66,7 +66,7 @@ linux('workspace folder purge', () => {
   });
 
   it('checks creation time even when device and inode match', async () => {
-    identity.birth = String(BigInt(identity.birth!) + 1n);
+    identity.birth = String(BigInt(identity.birth!) + BigInt(1));
     await expect(purge()).resolves.toBe('replaced');
     await expect(stat(join(root, path))).resolves.toBeDefined();
   });

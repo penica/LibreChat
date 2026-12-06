@@ -49,6 +49,10 @@ function failed(res: Response, error: unknown): Response {
   });
 }
 
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && isValidObjectIdString(value);
+}
+
 function actor(req: WorkspaceRequest) {
   return { id: req.user?.id ?? req.user?._id?.toString() ?? '', tenantId: req.user?.tenantId };
 }
@@ -66,7 +70,7 @@ export function createWorkspaceHandlers(
     const current = actor(req);
     const projectId = req.params.projectId;
     const root = req.config?.projects?.workspace?.root;
-    return current.id && root && isValidObjectIdString(projectId)
+    return current.id && root && validId(projectId)
       ? { actor: current.id, tenantId: current.tenantId || null, projectId, root }
       : null;
   }
@@ -78,7 +82,7 @@ export function createWorkspaceHandlers(
       if (!req.config?.projects?.workspace || !current.id) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
-      if (cursor !== undefined && (typeof cursor !== 'string' || !isValidObjectIdString(cursor))) {
+      if (cursor !== undefined && (typeof cursor !== 'string' || !validId(cursor))) {
         return send(res, { ok: false, code: 'INVALID_PATH' });
       }
       try {
@@ -129,7 +133,7 @@ export function createWorkspaceHandlers(
     async removeMember(req: WorkspaceRequest, res: Response): Promise<Response> {
       const scope = memberScope(req);
       const { memberId } = req.params;
-      if (!scope || !isValidObjectIdString(memberId)) {
+      if (!scope || !validId(memberId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       try {
@@ -146,7 +150,7 @@ export function createWorkspaceHandlers(
       const current = actor(req);
       const projectId = req.params.projectId;
       const settings = req.config?.projects?.workspace;
-      if (!current.id || !settings || !isValidObjectIdString(projectId)) {
+      if (!current.id || !settings || !validId(projectId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       try {
@@ -166,11 +170,12 @@ export function createWorkspaceHandlers(
       const current = actor(req);
       const { projectId, requestId } = req.params;
       const settings = req.config?.projects?.workspace;
-      if (!current.id || !settings || !isValidObjectIdString(projectId)) {
+      if (!current.id || !settings || !validId(projectId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       if (
         typeof req.body?.approved !== 'boolean' ||
+        typeof requestId !== 'string' ||
         !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(requestId)
       ) {
         return send(res, { ok: false, code: 'INVALID_PATH' });
@@ -196,7 +201,7 @@ export function createWorkspaceHandlers(
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       const cursor = req.query.cursor;
-      if (cursor !== undefined && (typeof cursor !== 'string' || !isValidObjectIdString(cursor))) {
+      if (cursor !== undefined && (typeof cursor !== 'string' || !validId(cursor))) {
         return res.status(400).json({ error: 'Invalid workspace cursor' });
       }
       try {
@@ -214,7 +219,7 @@ export function createWorkspaceHandlers(
 
     async get(req: WorkspaceRequest, res: Response): Promise<Response> {
       const { projectId } = req.params;
-      if (!isValidObjectIdString(projectId)) {
+      if (!validId(projectId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       try {
@@ -251,7 +256,7 @@ export function createWorkspaceHandlers(
     async attach(req: WorkspaceRequest, res: Response): Promise<Response> {
       const { projectId } = req.params;
       const root = req.config?.projects?.workspace?.root;
-      if (!root || !isValidObjectIdString(projectId)) {
+      if (!root || !validId(projectId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       const path = req.body?.path;
@@ -273,7 +278,7 @@ export function createWorkspaceHandlers(
     async restore(req: WorkspaceRequest, res: Response): Promise<Response> {
       const { projectId } = req.params;
       const root = req.config?.projects?.workspace?.root;
-      if (!root || !isValidObjectIdString(projectId)) {
+      if (!root || !validId(projectId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       try {
@@ -289,7 +294,7 @@ export function createWorkspaceHandlers(
         return deleteProject(req, res);
       }
       const { projectId } = req.params;
-      if (!isValidObjectIdString(projectId)) {
+      if (!validId(projectId)) {
         return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
       }
       try {

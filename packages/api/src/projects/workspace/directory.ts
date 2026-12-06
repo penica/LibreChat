@@ -80,7 +80,7 @@ async function withDirectory<T>(
     const identity = {
       device: stat.dev.toString(),
       inode: stat.ino.toString(),
-      ...(stat.birthtimeNs > 0n ? { birth: stat.birthtimeNs.toString() } : {}),
+      ...(stat.birthtimeNs > BigInt(0) ? { birth: stat.birthtimeNs.toString() } : {}),
     };
     if (
       options.expected &&

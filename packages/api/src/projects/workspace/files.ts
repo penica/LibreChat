@@ -97,7 +97,7 @@ async function inDirectory<T>(
 
 async function verifiedFile(path: string, mount: string): Promise<FileHandle> {
   const candidate = await lstat(path, { bigint: true });
-  if (!candidate.isFile() || candidate.nlink !== 1n) {
+  if (!candidate.isFile() || candidate.nlink !== BigInt(1)) {
     throw new Refusal('INVALID_PATH');
   }
   const file = await open(path, noFollow | constants.O_RDONLY);
@@ -105,7 +105,7 @@ async function verifiedFile(path: string, mount: string): Promise<FileHandle> {
     const stat = await file.stat({ bigint: true });
     if (
       !stat.isFile() ||
-      stat.nlink !== 1n ||
+      stat.nlink !== BigInt(1) ||
       stat.dev !== candidate.dev ||
       stat.ino !== candidate.ino
     ) {
@@ -139,7 +139,7 @@ async function inspectTree(
   const revision = `${stat.ctimeNs}:${stat.size}`;
   const node: Node = { name, identity, revision };
   if (!stat.isDirectory()) {
-    if (!stat.isFile() || stat.nlink !== 1n) throw new Refusal('INVALID_PATH');
+    if (!stat.isFile() || stat.nlink !== BigInt(1)) throw new Refusal('INVALID_PATH');
     const file = await verifiedFile(target, mount);
     await file.close();
     return node;
@@ -271,7 +271,7 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
         return inDirectory(root, segments, async (dir, mount) => {
           const target = reference(dir, leaf);
           const stat = await lstat(target, { bigint: true });
-          if (stat.birthtimeNs <= 0n) throw new Refusal('UNAVAILABLE');
+          if (stat.birthtimeNs <= BigInt(0)) throw new Refusal('UNAVAILABLE');
           if (!stat.isFile() && !stat.isDirectory()) throw new Refusal('INVALID_PATH');
           const file = stat.isDirectory()
             ? await open(target, noFollow | constants.O_DIRECTORY)
@@ -374,7 +374,7 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
                 throw new Refusal('CONFLICT');
               }
               expected = stat;
-              permissions = Number(stat.mode & 0o777n);
+              permissions = Number(stat.mode & BigInt(0o777));
             } finally {
               await existing.close();
             }
@@ -386,12 +386,12 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
             await file.chmod(permissions);
             await file.sync();
             const created = temporary ? await file.stat({ bigint: true }) : undefined;
-            if (created && created.birthtimeNs <= 0n) throw new Refusal('UNAVAILABLE');
+            if (created && created.birthtimeNs <= BigInt(0)) throw new Refusal('UNAVAILABLE');
             if (expected) {
               const current = await lstat(target, { bigint: true });
               if (
                 !current.isFile() ||
-                current.nlink !== 1n ||
+                current.nlink !== BigInt(1) ||
                 current.dev !== expected.dev ||
                 current.ino !== expected.ino ||
                 current.ctimeNs !== expected.ctimeNs

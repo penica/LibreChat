@@ -54,7 +54,7 @@ function setup() {
     storage,
     fallback,
     response,
-    req: req as Parameters<typeof handlers.get>[0],
+    req: req as unknown as Parameters<typeof handlers.get>[0],
     res: response as unknown as Parameters<typeof handlers.get>[1],
   };
 }

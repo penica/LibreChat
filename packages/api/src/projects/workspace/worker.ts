@@ -32,7 +32,8 @@ export function createWorkspaceCleanup(
 
   async function sweep(now: Date) {
     const archived = await storage.listExpiredWorkspaceProjects(now, config.batchSize, cursor);
-    cursor = archived.length === config.batchSize ? archived.at(-1)?.projectId : undefined;
+    cursor =
+      archived.length === config.batchSize ? archived[archived.length - 1]?.projectId : undefined;
     // A prior request may have archived the project but lost its registry write.
     for (const { projectId, tenantId, deadline } of archived) {
       const project = { projectId, tenantId };
