@@ -5481,6 +5481,12 @@ export const projectWorkspaceConfigSchema = z
     maxToolFileBytes: z.number().int().positive().max(1_048_576).default(65_536),
     /** Maximum entries inspected by one project workspace listing. */
     maxToolEntries: z.number().int().positive().max(2000).default(200),
+    /** Delay between server-side cleanup sweeps. */
+    cleanupIntervalMs: z.number().int().min(1000).max(86_400_000).default(60_000),
+    /** Time before another worker can retry an interrupted cleanup. */
+    cleanupLeaseMs: z.number().int().min(60_000).max(86_400_000).default(600_000),
+    /** Maximum expired workspace claims considered by one sweep. */
+    cleanupBatchSize: z.number().int().positive().max(100).default(20),
   })
   .strict();
 

@@ -72,6 +72,9 @@ projects:
   #   retentionDays: 30
   #   maxToolFileBytes: 65536
   #   maxToolEntries: 200
+  #   cleanupIntervalMs: 60000
+  #   cleanupLeaseMs: 600000
+  #   cleanupBatchSize: 20
   # Project reference files, on top of fileConfig (which every upload already passes).
   # files:
   #   enabled: true            # false (or maxFiles: 0) turns project files off

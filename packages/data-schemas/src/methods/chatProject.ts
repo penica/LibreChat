@@ -90,6 +90,21 @@ export interface ChatProjectMethods {
     projects: { id: string; name: string; restoreUntil: Date }[];
     nextCursor: string | null;
   }>;
+  listExpiredWorkspaceProjects(
+    now: Date,
+    limit: number,
+    cursor?: string,
+  ): Promise<{ projectId: string; tenantId: string | null; deadline: Date }[]>;
+  canPurgeWorkspaceProject(
+    projectId: string,
+    tenantId: string | null,
+    deadline: Date,
+  ): Promise<boolean>;
+  finalizeExpiredWorkspaceProject(
+    projectId: string,
+    tenantId: string | null,
+    deadline: Date,
+  ): Promise<boolean>;
   archiveWorkspaceChatProject(
     user: string,
     projectId: string,
@@ -947,6 +962,68 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     };
   }
 
+  async function listExpiredWorkspaceProjects(now: Date, limit: number, cursor?: string) {
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const projects = await ChatProject.find({
+      workspaceDeleteAfter: { $lte: now },
+      ...(cursor ? { _id: { $gt: new mongoose.Types.ObjectId(cursor) } } : {}),
+    })
+      .sort({ _id: 1 })
+      .limit(limit)
+      .select('tenantId +workspaceDeleteAfter')
+      .lean<{ _id: Types.ObjectId; tenantId?: string; workspaceDeleteAfter: Date }[]>();
+
+    return projects.map((project) => ({
+      projectId: project._id.toString(),
+      tenantId: project.tenantId || null,
+      deadline: project.workspaceDeleteAfter,
+    }));
+  }
+
+  async function getWorkspacePurgeProject(projectId: string, tenantId: string | null) {
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    return ChatProject.findOne({ _id: new mongoose.Types.ObjectId(projectId), tenantId })
+      .select('user +workspaceDeleteAfter')
+      .lean<Pick<IChatProjectDocument, 'user' | 'workspaceDeleteAfter'>>();
+  }
+
+  async function canPurgeWorkspaceProject(projectId: string, tenantId: string | null, deadline: Date) {
+    if (!isValidObjectIdString(projectId)) {
+      return false;
+    }
+    const project = await getWorkspacePurgeProject(projectId, tenantId);
+    return project == null || project.workspaceDeleteAfter?.getTime() === deadline.getTime();
+  }
+
+  async function finalizeExpiredWorkspaceProject(
+    projectId: string,
+    tenantId: string | null,
+    deadline: Date,
+  ) {
+    if (!isValidObjectIdString(projectId)) {
+      return false;
+    }
+    const project = await getWorkspacePurgeProject(projectId, tenantId);
+    if (!project) {
+      return true;
+    }
+    if (project.workspaceDeleteAfter?.getTime() !== deadline.getTime()) {
+      return false;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const Conversation = mongoose.models.Conversation as Model<IConversation>;
+    await Conversation.updateMany(
+      { tenantId, user: project.user, chatProjectId: projectId },
+      { $unset: { chatProjectId: '' } },
+    );
+    const result = await ChatProject.deleteOne({
+      _id: new mongoose.Types.ObjectId(projectId),
+      tenantId,
+      workspaceDeleteAfter: deadline,
+    });
+    return result.deletedCount === 1;
+  }
+
   async function archiveWorkspaceChatProject(
     user: string,
     projectId: string,
@@ -1118,6 +1195,9 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     releaseProjectWorkspaceMutation,
     getWorkspaceProjectLifecycle,
     listRecoverableWorkspaceProjects,
+    listExpiredWorkspaceProjects,
+    canPurgeWorkspaceProject,
+    finalizeExpiredWorkspaceProject,
     archiveWorkspaceChatProject,
     restoreWorkspaceChatProject,
     deleteChatProject,

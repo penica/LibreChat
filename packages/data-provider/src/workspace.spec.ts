@@ -12,6 +12,9 @@ describe('project workspace configuration', () => {
       retentionDays: 30,
       maxToolFileBytes: 65_536,
       maxToolEntries: 200,
+      cleanupIntervalMs: 60_000,
+      cleanupLeaseMs: 600_000,
+      cleanupBatchSize: 20,
     });
     expect(
       chatProjectsConfigSchema.parse({ workspace: { root, retentionDays: 7 } }).workspace,

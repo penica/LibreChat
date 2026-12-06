@@ -152,6 +152,18 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       });
     },
 
+    async listDueProjectWorkspaces(root: string, now: Date, limit: number) {
+      const current = await collection().findOne({ _id: root });
+      return (current?.claims ?? [])
+        .filter(({ state }) =>
+          state.phase === 'deleted'
+            ? state.deadline <= now
+            : state.phase === 'purging' && state.deadline <= now && state.leaseUntil <= now,
+        )
+        .sort((a, b) => a.projectId.localeCompare(b.projectId))
+        .slice(0, limit);
+    },
+
     beginProjectWorkspacePurge(
       root: string,
       project: WorkspaceProject,

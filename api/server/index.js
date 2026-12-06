@@ -38,6 +38,7 @@ const {
   agentStartupIngressMiddleware,
   agentStartupTelemetryMiddleware,
   initializeFileStorage,
+  createWorkspaceCleanup,
   initializeDeploymentSkills,
   initializeDeploymentPlugins,
   getDeploymentPluginSkills,
@@ -334,6 +335,21 @@ const startServer = async () => {
   initializeGitHubSkillSync(appConfig);
   startSkillDeletionSweep(appConfig.skillDeletion);
   startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });
+  const workspace = appConfig?.projects?.workspace;
+  if (workspace) {
+    const cleanup = createWorkspaceCleanup(
+      {
+        root: workspace.root,
+        intervalMs: workspace.cleanupIntervalMs,
+        leaseMs: workspace.cleanupLeaseMs,
+        batchSize: workspace.cleanupBatchSize,
+      },
+      agentEventMethods,
+      () => logger.warn('[projects] Workspace cleanup deferred'),
+    );
+    registerShutdownTask('project workspace cleanup', cleanup.stop, { priority: 100 });
+    await runAsSystem(async () => cleanup.start());
+  }
   // Register any programmatic tool-approval policy hooks declared in
   // `endpoints.agents.toolApproval.hooks`. Honor the `enabled` kill switch: when tool
   // approval is off we pass no hooks, so a disabled endpoint imports/runs nothing (and any
