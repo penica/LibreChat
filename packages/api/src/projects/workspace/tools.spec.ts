@@ -53,6 +53,8 @@ linux('project workspace tools', () => {
       true,
     );
     expect(tools.load(['project_workspace_write'], new Map())).toEqual([]);
+    const [mkdirTool] = tools.load(['project_workspace_mkdir'], registry);
+    await expect(mkdirTool.invoke({ path: 'draft' })).resolves.toBe('{"created":true}');
     const [write] = tools.load(['project_workspace_write'], registry);
     await expect(write.invoke({ path: 'notes', content: 'hello', mode: 'create' })).resolves.toBe(
       '{"bytes":5}',

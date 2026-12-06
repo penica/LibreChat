@@ -1,6 +1,16 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { link, lstat, open, opendir, readFile, rename, unlink } from 'node:fs/promises';
+import {
+  link,
+  lstat,
+  mkdir,
+  open,
+  opendir,
+  readFile,
+  rename,
+  rmdir,
+  unlink,
+} from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { workspaceSegments, workspaceInternalPrefix } from './paths';
 
@@ -109,6 +119,92 @@ async function verifiedFile(path: string, mount: string): Promise<FileHandle> {
   }
 }
 
+type Node = {
+  name: string;
+  identity: string;
+  revision: string;
+  children?: Node[];
+};
+
+async function inspectTree(
+  dir: FileHandle,
+  name: string,
+  mount: string,
+  budget: { left: number },
+): Promise<Node> {
+  if (--budget.left < 0) throw new Refusal('TOO_LARGE');
+  const target = reference(dir, name);
+  const stat = await lstat(target, { bigint: true });
+  const identity = `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`;
+  const revision = `${stat.ctimeNs}:${stat.size}`;
+  const node: Node = { name, identity, revision };
+  if (!stat.isDirectory()) {
+    if (!stat.isFile() || stat.nlink !== 1n) throw new Refusal('INVALID_PATH');
+    const file = await verifiedFile(target, mount);
+    await file.close();
+    return node;
+  }
+  const folder = await open(target, noFollow | constants.O_DIRECTORY);
+  try {
+    await sameMount(folder, mount);
+    const held = await folder.stat({ bigint: true });
+    if (`${held.dev}:${held.ino}:${held.birthtimeNs}` !== identity) {
+      throw new Refusal('CONFLICT');
+    }
+    const children: Node[] = [];
+    const entries = await opendir(reference(folder, '.'));
+    for await (const entry of entries) {
+      if (!workspaceSegments(entry.name)) throw new Refusal('INVALID_PATH');
+      children.push(await inspectTree(folder, entry.name, mount, budget));
+    }
+    children.sort((a, b) => (a.name < b.name ? -1 : Number(a.name > b.name)));
+    const after = await folder.stat({ bigint: true });
+    if (`${after.ctimeNs}:${after.size}` !== revision) throw new Refusal('CONFLICT');
+    return { ...node, children };
+  } finally {
+    await folder.close();
+  }
+}
+
+async function deleteTree(dir: FileHandle, node: Node, mount: string): Promise<void> {
+  const target = reference(dir, node.name);
+  const stat = await lstat(target, { bigint: true });
+  if (
+    `${stat.dev}:${stat.ino}:${stat.birthtimeNs}` !== node.identity ||
+    `${stat.ctimeNs}:${stat.size}` !== node.revision
+  ) {
+    throw new Refusal('CONFLICT');
+  }
+  if (!node.children) {
+    await unlink(target);
+    return;
+  }
+  const folder = await open(target, noFollow | constants.O_DIRECTORY);
+  try {
+    await sameMount(folder, mount);
+    const held = await folder.stat({ bigint: true });
+    if (`${held.dev}:${held.ino}:${held.birthtimeNs}` !== node.identity) {
+      throw new Refusal('CONFLICT');
+    }
+    for (const child of node.children) {
+      await deleteTree(folder, child, mount);
+    }
+    const final = await lstat(target, { bigint: true });
+    if (`${final.dev}:${final.ino}:${final.birthtimeNs}` !== node.identity) {
+      throw new Refusal('CONFLICT');
+    }
+    await rmdir(target);
+  } finally {
+    await folder.close();
+  }
+}
+
+function deletionDigest(path: string, tree: Node): string {
+  return createHash('sha256')
+    .update(JSON.stringify([path, tree]))
+    .digest('hex');
+}
+
 /** Operations run against the already-authorized workspace descriptor. */
 export function workspaceFiles(root: FileHandle, limits: { bytes: number; entries: number }) {
   return {
@@ -153,6 +249,48 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
           } finally {
             await file.close();
           }
+        });
+      });
+    },
+
+    createDirectory(path: string) {
+      return result(async () => {
+        const segments = parts(path);
+        const leaf = segments.pop()!;
+        return inDirectory(root, segments, async (dir) => {
+          await mkdir(reference(dir, leaf), { mode: 0o700 });
+          return { created: true as const };
+        });
+      });
+    },
+
+    previewDeletion(path: string) {
+      return result(async () => {
+        const segments = parts(path);
+        const leaf = segments.pop()!;
+        return inDirectory(root, segments, async (dir, mount) => {
+          const budget = { left: limits.entries };
+          const tree = await inspectTree(dir, leaf, mount, budget);
+          return {
+            digest: deletionDigest(path, tree),
+            entries: limits.entries - budget.left,
+          };
+        });
+      });
+    },
+
+    removeConfirmed(path: string, reviewedDigest: string) {
+      return result(async () => {
+        const segments = parts(path);
+        const leaf = segments.pop()!;
+        return inDirectory(root, segments, async (dir, mount) => {
+          const budget = { left: limits.entries };
+          const tree = await inspectTree(dir, leaf, mount, budget);
+          if (deletionDigest(path, tree) !== reviewedDigest) {
+            throw new Refusal('CONFLICT');
+          }
+          await deleteTree(dir, tree, mount);
+          return { removed: limits.entries - budget.left };
         });
       });
     },

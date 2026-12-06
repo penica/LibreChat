@@ -35,6 +35,12 @@ const definitions: Definition[] = [
     required: ['path'],
   },
   {
+    name: 'project_workspace_mkdir',
+    description: 'Create a new folder in this project’s server workspace.',
+    properties: { path },
+    required: ['path'],
+  },
+  {
     name: 'project_workspace_write',
     description:
       'Create a new file or replace an existing file in this project’s server workspace.',
@@ -148,6 +154,10 @@ export async function createProjectWorkspaceToolset(scope: Scope, storage: Stora
                       return listed.ok ? JSON.stringify(listed.value) : listed.code;
                     }
                     if (typeof input.path !== 'string') return 'INVALID_PATH';
+                    if (definition.name === 'project_workspace_mkdir') {
+                      const created = await files.createDirectory(input.path);
+                      return created.ok ? JSON.stringify(created.value) : created.code;
+                    }
                     if (definition.name === 'project_workspace_read') {
                       const read = await files.read(input.path);
                       return read.ok ? read.value.toString(input.encoding ?? 'utf8') : read.code;
