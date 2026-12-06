@@ -167,6 +167,7 @@ import {
   type ParentSubagentThreadRecord,
 } from './conversation';
 import { createChatProjectMethods, type ChatProjectMethods } from './chatProject';
+import { createProjectWorkspaceMethods, type ProjectWorkspaceMethods } from './projectWorkspace';
 import { createConversationMetadataMethods } from './conversationMetadata';
 import type { ConversationMetadataMethods } from './conversationMetadata';
 export type {
@@ -379,6 +380,7 @@ export type AllMethods = {
   ConversationMethods &
   ConversationMetadataMethods &
   ChatProjectMethods &
+  ProjectWorkspaceMethods &
   TxMethods &
   TransactionMethods &
   SpendTokensMethods &
@@ -650,6 +652,7 @@ export function createMethods(
     ...conversationMethods,
     ...createConversationMetadataMethods(mongoose),
     ...createChatProjectMethods(mongoose),
+    ...createProjectWorkspaceMethods(mongoose),
     /* Tier 3 */
     ...txMethods,
     ...transactionMethods,
@@ -792,3 +795,5 @@ export type { CursorSortField, DecodedFileCursor } from './fileCursor';
 export type { ListFilesPageOptions } from './file';
 export type { ListTrashedFilesOptions } from './fileTrash';
 export { createToolFavoriteMethods } from './favorite';
+
+export type { ProjectWorkspaceMethods, WorkspaceClaim, WorkspaceProject } from './projectWorkspace';
