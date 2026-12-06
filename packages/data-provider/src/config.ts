@@ -5477,6 +5477,10 @@ export const projectWorkspaceConfigSchema = z
     }),
     /** Number of days a deleted project can be restored before workspace cleanup. */
     retentionDays: z.number().int().positive().max(3650).default(30),
+    /** Maximum bytes read or written by one project workspace tool call. */
+    maxToolFileBytes: z.number().int().positive().max(1_048_576).default(65_536),
+    /** Maximum entries inspected by one project workspace listing. */
+    maxToolEntries: z.number().int().positive().max(2000).default(200),
   })
   .strict();
 

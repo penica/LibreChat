@@ -70,6 +70,8 @@ projects:
   # workspace:
   #   root: /srv/librechat/workspaces # Absolute path inside the LibreChat server/container
   #   retentionDays: 30
+  #   maxToolFileBytes: 65536
+  #   maxToolEntries: 200
   # Project reference files, on top of fileConfig (which every upload already passes).
   # files:
   #   enabled: true            # false (or maxFiles: 0) turns project files off

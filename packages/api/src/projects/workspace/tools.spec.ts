@@ -1,0 +1,89 @@
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createProjectWorkspaceToolset } from './tools';
+
+const scope = {
+  user: 'alice',
+  tenantId: 'tenant-a',
+  projectId: 'project',
+  conversationId: 'conversation',
+  limits: { bytes: 32, entries: 4 },
+};
+
+function storage(identity: { device: string; inode: string }) {
+  return {
+    canUseProjects: jest.fn().mockResolvedValue(true),
+    getChatProject: jest.fn().mockResolvedValue({ user: scope.user, tenantId: scope.tenantId }),
+    getConvo: jest.fn().mockResolvedValue({
+      user: scope.user,
+      tenantId: scope.tenantId,
+      chatProjectId: scope.projectId,
+    }),
+    getProjectWorkspace: jest.fn().mockResolvedValue({
+      path: 'docs',
+      state: { phase: 'active', identity, origin: 'created' },
+    }),
+  };
+}
+
+const linux = process.platform === 'linux' ? describe : describe.skip;
+
+linux('project workspace tools', () => {
+  let root: string;
+  let identity: { device: string; inode: string };
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'librechat-project-tools-'));
+    await mkdir(join(root, 'docs'));
+    const info = await stat(join(root, 'docs'), { bigint: true });
+    identity = { device: String(info.dev), inode: String(info.ino) };
+  });
+
+  afterEach(async () => {
+    await rm(root, { force: true, recursive: true });
+  });
+
+  it('advertises only directly callable tools and operates on the live folder', async () => {
+    const tools = await createProjectWorkspaceToolset({ ...scope, root }, storage(identity));
+    expect(tools).not.toBeNull();
+    if (!tools) throw new Error('Workspace tools unavailable');
+    const registry = new Map(tools.definitions.map((def) => [def.name, def]));
+    expect(tools.definitions.every((def) => def.allowed_callers?.join(',') === 'direct')).toBe(
+      true,
+    );
+    expect(tools.load(['project_workspace_write'], new Map())).toEqual([]);
+    const [write] = tools.load(['project_workspace_write'], registry);
+    await expect(write.invoke({ path: 'notes', content: 'hello', mode: 'create' })).resolves.toBe(
+      '{"bytes":5}',
+    );
+    await expect(readFile(join(root, 'docs/notes'), 'utf8')).resolves.toBe('hello');
+    await writeFile(join(root, 'docs/notes'), 'updated on server');
+    const [read] = tools.load(['project_workspace_read'], registry);
+    await expect(read.invoke({ path: 'notes' })).resolves.toBe('updated on server');
+  });
+
+  it('refuses tool calls after project membership or project permission changes', async () => {
+    const db = storage(identity);
+    const tools = await createProjectWorkspaceToolset({ ...scope, root }, db);
+    if (!tools) throw new Error('Workspace tools unavailable');
+    const registry = new Map(tools.definitions.map((def) => [def.name, def]));
+    const [write] = tools.load(['project_workspace_write'], registry);
+    const input = { path: 'notes', content: 'hello', mode: 'create' };
+    db.getConvo.mockResolvedValueOnce({ user: scope.user, tenantId: scope.tenantId });
+    await expect(write.invoke(input)).resolves.toBe('Project workspace unavailable.');
+    db.canUseProjects.mockResolvedValue(false);
+    await expect(write.invoke(input)).resolves.toBe('Project workspace unavailable.');
+    await expect(readFile(join(root, 'docs/notes'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('does not advertise tools for unattached, archived or foreign projects', async () => {
+    const db = storage(identity);
+    db.getProjectWorkspace.mockResolvedValueOnce(null);
+    await expect(createProjectWorkspaceToolset({ ...scope, root }, db)).resolves.toBeNull();
+    db.getChatProject.mockResolvedValueOnce(null);
+    await expect(createProjectWorkspaceToolset({ ...scope, root }, db)).resolves.toBeNull();
+    db.getChatProject.mockResolvedValueOnce({ user: 'someone-else', tenantId: scope.tenantId });
+    await expect(createProjectWorkspaceToolset({ ...scope, root }, db)).resolves.toBeNull();
+  });
+});

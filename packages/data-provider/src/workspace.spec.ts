@@ -10,10 +10,12 @@ describe('project workspace configuration', () => {
     expect(chatProjectsConfigSchema.parse({ workspace: { root } }).workspace).toEqual({
       root,
       retentionDays: 30,
+      maxToolFileBytes: 65_536,
+      maxToolEntries: 200,
     });
     expect(
       chatProjectsConfigSchema.parse({ workspace: { root, retentionDays: 7 } }).workspace,
-    ).toEqual({ root, retentionDays: 7 });
+    ).toMatchObject({ root, retentionDays: 7 });
   });
 
   it.each([

@@ -44,6 +44,8 @@ const {
   createLazyAgentHistoryResolver,
   resolveToolRoleGrants,
   createChatRunFileBindings,
+  createProjectWorkspaceToolset,
+  isProjectWorkspaceTool,
   createChatSdkFileSession,
   createAxiosInstance,
   getCodeApiAuthHeaders,
@@ -497,6 +499,7 @@ const initializeClientWithProvider = async ({
   const endpointTokenConfigByAgentId = new Map();
 
   const invokedSkillIdentities = new Map();
+  let projectToolset;
   const toolExecuteOptions = {
     scheduledMCPExecution: scheduleExecution(getMCPRequestContext(req, res)),
     runContext,
@@ -524,6 +527,13 @@ const initializeClientWithProvider = async ({
       logger.debug(`[ON_TOOL_EXECUTE] ctx found: ${!!ctx.userMCPAuthMap}, agent: ${ctx.agent?.id}`);
       logger.debug(`[ON_TOOL_EXECUTE] toolRegistry size: ${ctx.toolRegistry?.size ?? 'undefined'}`);
 
+      const requestedWorkspace = toolNames.filter(isProjectWorkspaceTool);
+      const ordinaryNames = toolNames.filter((name) => !isProjectWorkspaceTool(name));
+      const workspaceTools =
+        projectToolset?.load(requestedWorkspace, ctx.toolRegistry) ?? [];
+      if (ordinaryNames.length === 0 && requestedWorkspace.length > 0) {
+        return { loadedTools: workspaceTools, configurable: {} };
+      }
       const result = await loadToolsForExecution({
         req,
         res,
@@ -531,7 +541,7 @@ const initializeClientWithProvider = async ({
         streamId,
         conversationId,
         requestBody: runtimeRequestBody,
-        toolNames,
+        toolNames: requestedWorkspace.length > 0 ? ordinaryNames : toolNames,
         agent: ctx.agent,
         runFileCodeExecutionContext: runFileBindings.getCodeExecutionContext(
           agentId,
@@ -553,6 +563,9 @@ const initializeClientWithProvider = async ({
         ...(runContext?.unattended === true && { unattended: true }),
       });
 
+      if (workspaceTools.length > 0) {
+        result.loadedTools = [...(result.loadedTools ?? []), ...workspaceTools];
+      }
       logger.debug(`[ON_TOOL_EXECUTE] loaded ${result.loadedTools?.length ?? 0} tools`);
       /** Per-agent narrowed flag (admin capability AND agent.tools
        *  includes execute_code), captured in `agentToolContexts` when
@@ -888,6 +901,46 @@ const initializeClientWithProvider = async ({
       getRoleByName: db.getRoleByName,
     },
   );
+
+  const projectWorkspace = req.config?.projects?.workspace;
+  if (
+    projectWorkspace &&
+    chatProjectContext &&
+    runContext?.unattended !== true &&
+    req._agentEventBindingParentConversationId == null &&
+    conversationId
+  ) {
+    projectToolset = await createProjectWorkspaceToolset(
+      {
+        root: projectWorkspace.root,
+        user: req.user.id,
+        tenantId: req.user.tenantId || null,
+        projectId: chatProjectContext.projectId,
+        conversationId,
+        newConversation: !requestConversation,
+        limits: {
+          bytes: projectWorkspace.maxToolFileBytes,
+          entries: projectWorkspace.maxToolEntries,
+        },
+      },
+      {
+        getChatProject: db.getChatProject,
+        getProjectWorkspace: db.getProjectWorkspace,
+        getConvo: db.getConvo,
+        canUseProjects: () => projectsAccessFor(req.user, db)(),
+      },
+    );
+    if (projectToolset) {
+      primaryConfig.toolRegistry ??= new Map();
+      for (const definition of projectToolset.definitions) {
+        if (primaryConfig.toolRegistry.has(definition.name)) {
+          continue;
+        }
+        primaryConfig.toolRegistry.set(definition.name, definition);
+        primaryConfig.toolDefinitions = [...(primaryConfig.toolDefinitions ?? []), definition];
+      }
+    }
+  }
 
   /** Price emitted usage with the primary agent's resolved endpoint config so
    *  custom-endpoint agents reflect configured rates (mirrors the AgentClient
