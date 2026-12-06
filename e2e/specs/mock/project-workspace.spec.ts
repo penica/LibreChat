@@ -226,6 +226,13 @@ test.describe('server project workspace', () => {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
         const open = dialog.getByRole('button', { name: `Open ${parent}`, exact: true });
+        if (suffix === 'first') {
+          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await expect(dialog).toBeHidden();
+          await expect(button).toBeFocused();
+          await page.keyboard.press('Enter');
+          await expect(dialog).toBeVisible();
+        }
         const more = dialog.getByRole('button', { name: 'Load more', exact: true });
         await expect(more).toBeVisible();
         while ((await more.isVisible()) && !(await open.isVisible())) {
