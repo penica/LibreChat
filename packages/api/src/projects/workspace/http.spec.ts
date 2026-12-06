@@ -13,6 +13,10 @@ const config = {
 function setup() {
   const storage = {
     getChatProject: jest.fn(),
+    getConvo: jest.fn(),
+    saveWorkspaceDeletionReview: jest.fn(),
+    listWorkspaceDeletionReviews: jest.fn(),
+    consumeWorkspaceDeletionReview: jest.fn(),
     getWorkspaceProjectLifecycle: jest.fn(),
     listRecoverableWorkspaceProjects: jest.fn(),
     archiveWorkspaceChatProject: jest.fn(),

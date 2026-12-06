@@ -1,7 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { tool } from '@librechat/agents/langchain/tools';
 import type { DynamicStructuredTool } from '@librechat/agents/langchain/tools';
 import type { LCTool, LCToolRegistry } from '@librechat/agents';
-import type { ChatProjectMethods, ProjectWorkspaceMethods } from '@librechat/data-schemas';
+import type {
+  ChatProjectMethods,
+  ProjectWorkspaceMethods,
+  WorkspaceReviewMethods,
+} from '@librechat/data-schemas';
 import { workspaceRootKey } from './attachment';
 import { withWorkspace } from './directory';
 import { workspaceFiles } from './files';
@@ -41,6 +46,13 @@ const definitions: Definition[] = [
     required: ['path'],
   },
   {
+    name: 'project_workspace_request_delete',
+    description:
+      'Ask the user to confirm removal of a workspace file or folder in the project’s Pending deletions panel. A request does not delete anything.',
+    properties: { path },
+    required: ['path'],
+  },
+  {
     name: 'project_workspace_write',
     description:
       'Create a new file or replace an existing file in this project’s server workspace.',
@@ -67,10 +79,12 @@ type Scope = {
   /** New conversations can run before their first database write. */
   newConversation?: boolean;
   limits: { bytes: number; entries: number };
+  deletionReviewTtlMs: number;
 };
 
 type Storage = Pick<ChatProjectMethods, 'getChatProject'> &
-  Pick<ProjectWorkspaceMethods, 'getProjectWorkspace'> & {
+  Pick<ProjectWorkspaceMethods, 'getProjectWorkspace'> &
+  Pick<WorkspaceReviewMethods, 'saveWorkspaceDeletionReview'> & {
     canUseProjects: () => Promise<boolean>;
     getConvo: (
       user: string,
@@ -153,7 +167,25 @@ export async function createProjectWorkspaceToolset(scope: Scope, storage: Stora
                       const listed = await files.list(input.path);
                       return listed.ok ? JSON.stringify(listed.value) : listed.code;
                     }
-                    if (typeof input.path !== 'string') return 'INVALID_PATH';
+                    if (typeof input.path !== 'string' || Buffer.byteLength(input.path) > 4000) {
+                      return 'INVALID_PATH';
+                    }
+                    if (definition.name === 'project_workspace_request_delete') {
+                      const preview = await files.previewDeletion(input.path);
+                      if (!preview.ok) return preview.code;
+                      await storage.saveWorkspaceDeletionReview({
+                        user,
+                        tenantId,
+                        projectId,
+                        conversationId,
+                        rootKey: key,
+                        requestId: randomUUID(),
+                        path: input.path,
+                        ...preview.value,
+                        expiresAt: new Date(Date.now() + scope.deletionReviewTtlMs),
+                      });
+                      return 'Deletion has not run. Ask the user to review the request in the project’s Pending deletions panel.';
+                    }
                     if (definition.name === 'project_workspace_mkdir') {
                       const created = await files.createDirectory(input.path);
                       return created.ok ? JSON.stringify(created.value) : created.code;

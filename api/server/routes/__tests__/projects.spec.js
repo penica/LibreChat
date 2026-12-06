@@ -38,6 +38,8 @@ jest.mock('@librechat/api', () => ({
   createProjectHandlers: mockCreateProjectHandlers,
   createWorkspaceHandlers: () => ({
     listDeleted: mockHandler,
+    listReviews: mockHandler,
+    decideReview: mockHandler,
     get: mockHandler,
     attach: mockHandler,
     restore: mockHandler,
@@ -124,6 +126,18 @@ const routeCases = [
     name: 'list recently deleted workspace projects',
     method: 'get',
     path: '/api/projects/workspaces/deleted',
+    resolvesConfig: true,
+  },
+  {
+    name: 'list workspace deletion requests',
+    method: 'get',
+    path: '/api/projects/project-id/workspace/reviews',
+    resolvesConfig: true,
+  },
+  {
+    name: 'decide a workspace deletion request',
+    method: 'post',
+    path: '/api/projects/project-id/workspace/reviews/request-id',
     resolvesConfig: true,
   },
   {

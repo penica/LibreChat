@@ -168,6 +168,7 @@ import {
 } from './conversation';
 import { createChatProjectMethods, type ChatProjectMethods } from './chatProject';
 import { createProjectWorkspaceMethods, type ProjectWorkspaceMethods } from './projectWorkspace';
+import { createWorkspaceReviewMethods, type WorkspaceReviewMethods } from './workspaceReview';
 import { createConversationMetadataMethods } from './conversationMetadata';
 import type { ConversationMetadataMethods } from './conversationMetadata';
 export type {
@@ -381,6 +382,7 @@ export type AllMethods = {
   ConversationMetadataMethods &
   ChatProjectMethods &
   ProjectWorkspaceMethods &
+  WorkspaceReviewMethods &
   TxMethods &
   TransactionMethods &
   SpendTokensMethods &
@@ -653,6 +655,7 @@ export function createMethods(
     ...createConversationMetadataMethods(mongoose),
     ...createChatProjectMethods(mongoose),
     ...createProjectWorkspaceMethods(mongoose),
+    ...createWorkspaceReviewMethods(mongoose),
     /* Tier 3 */
     ...txMethods,
     ...transactionMethods,
@@ -797,3 +800,4 @@ export type { ListTrashedFilesOptions } from './fileTrash';
 export { createToolFavoriteMethods } from './favorite';
 
 export type { ProjectWorkspaceMethods, WorkspaceClaim, WorkspaceProject } from './projectWorkspace';
+export type { PendingWorkspaceDeletion, WorkspaceReviewMethods } from './workspaceReview';

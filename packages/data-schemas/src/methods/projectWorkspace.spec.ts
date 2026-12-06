@@ -1,6 +1,7 @@
 import { Mongoose } from 'mongoose';
 import type { MongoMemoryServer } from 'mongodb-memory-server';
 import { createProjectWorkspaceMethods } from './projectWorkspace';
+import { createWorkspaceReviewMethods } from './workspaceReview';
 
 const folder = { origin: 'created' as const, identity: { device: '1', inode: '7' } };
 const project = { projectId: 'owner-project', tenantId: 'tenant-a' };
@@ -111,5 +112,44 @@ describe('project workspace registry', () => {
     expect(await methods.finishProjectWorkspacePurge(root, project, 'first')).toBe(false);
     expect(await methods.finishProjectWorkspacePurge(root, project, 'retry')).toBe(true);
     expect(await methods.reserveProjectWorkspace(root, other, 'docs', 'other')).toBe(true);
+  });
+
+  it('scopes, expires, supersedes and consumes delete reviews exactly once', async () => {
+    const review = createWorkspaceReviewMethods(mongoose);
+    const owner = { user: 'alice', ...project };
+    const request = {
+      ...owner,
+      requestId: 'first',
+      rootKey: root,
+      conversationId: 'chat',
+      path: 'docs/test',
+      digest: 'digest',
+      entries: 1,
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    await review.saveWorkspaceDeletionReview(request);
+    await review.saveWorkspaceDeletionReview({ ...request, requestId: 'second' });
+    expect(await review.consumeWorkspaceDeletionReview(owner, root, 'first', now)).toBeNull();
+    expect(
+      await review.consumeWorkspaceDeletionReview({ ...owner, user: 'other' }, root, 'second', now),
+    ).toBeNull();
+    expect(
+      await review.consumeWorkspaceDeletionReview(owner, root, 'second', request.expiresAt),
+    ).toBeNull();
+    const publicRows = await review.listWorkspaceDeletionReviews(owner, root, now, 10);
+    expect(publicRows).toEqual([
+      {
+        requestId: 'second',
+        path: 'docs/test',
+        entries: 1,
+        expiresAt: request.expiresAt,
+        conversationId: 'chat',
+      },
+    ]);
+    const results = await Promise.all([
+      review.consumeWorkspaceDeletionReview(owner, root, 'second', now),
+      review.consumeWorkspaceDeletionReview(owner, root, 'second', now),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
   });
 });

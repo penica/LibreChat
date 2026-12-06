@@ -72,6 +72,7 @@ projects:
   #   retentionDays: 30
   #   maxToolFileBytes: 65536
   #   maxToolEntries: 200
+  #   deletionReviewTtlMs: 900000
   #   cleanupIntervalMs: 60000
   #   cleanupLeaseMs: 600000
   #   cleanupBatchSize: 20

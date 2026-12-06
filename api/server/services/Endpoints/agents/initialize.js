@@ -918,6 +918,7 @@ const initializeClientWithProvider = async ({
         projectId: chatProjectContext.projectId,
         conversationId,
         newConversation: !requestConversation,
+        deletionReviewTtlMs: projectWorkspace.deletionReviewTtlMs,
         limits: {
           bytes: projectWorkspace.maxToolFileBytes,
           entries: projectWorkspace.maxToolEntries,
@@ -926,6 +927,7 @@ const initializeClientWithProvider = async ({
       {
         getChatProject: db.getChatProject,
         getProjectWorkspace: db.getProjectWorkspace,
+        saveWorkspaceDeletionReview: db.saveWorkspaceDeletionReview,
         getConvo: db.getConvo,
         canUseProjects: () => projectsAccessFor(req.user, db)(),
       },

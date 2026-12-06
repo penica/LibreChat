@@ -5481,6 +5481,8 @@ export const projectWorkspaceConfigSchema = z
     maxToolFileBytes: z.number().int().positive().max(1_048_576).default(65_536),
     /** Maximum entries inspected by one project workspace listing. */
     maxToolEntries: z.number().int().positive().max(2000).default(200),
+    /** Time a pending workspace deletion can be reviewed. */
+    deletionReviewTtlMs: z.number().int().min(60_000).max(86_400_000).default(900_000),
     /** Delay between server-side cleanup sweeps. */
     cleanupIntervalMs: z.number().int().min(1000).max(86_400_000).default(60_000),
     /** Time before another worker can retry an interrupted cleanup. */

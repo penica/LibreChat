@@ -9,11 +9,13 @@ const scope = {
   projectId: 'project',
   conversationId: 'conversation',
   limits: { bytes: 32, entries: 4 },
+  deletionReviewTtlMs: 60_000,
 };
 
 function storage(identity: { device: string; inode: string }) {
   return {
     canUseProjects: jest.fn().mockResolvedValue(true),
+    saveWorkspaceDeletionReview: jest.fn().mockResolvedValue(undefined),
     getChatProject: jest.fn().mockResolvedValue({ user: scope.user, tenantId: scope.tenantId }),
     getConvo: jest.fn().mockResolvedValue({
       user: scope.user,
@@ -63,6 +65,24 @@ linux('project workspace tools', () => {
     await writeFile(join(root, 'docs/notes'), 'updated on server');
     const [read] = tools.load(['project_workspace_read'], registry);
     await expect(read.invoke({ path: 'notes' })).resolves.toBe('updated on server');
+  });
+
+  it('records a deletion request without deleting the requested file', async () => {
+    await writeFile(join(root, 'docs/notes'), 'keep until approval');
+    const db = storage(identity);
+    const tools = await createProjectWorkspaceToolset({ ...scope, root }, db);
+    if (!tools) throw new Error('Workspace tools unavailable');
+    const registry = new Map(tools.definitions.map((def) => [def.name, def]));
+    const [request] = tools.load(['project_workspace_request_delete'], registry);
+    await expect(request.invoke({ path: 'notes' })).resolves.toMatch('Deletion has not run');
+    expect(db.saveWorkspaceDeletionReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: scope.projectId,
+        path: 'notes',
+        digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+      }),
+    );
+    await expect(readFile(join(root, 'docs/notes'), 'utf8')).resolves.toBe('keep until approval');
   });
 
   it('refuses tool calls after project membership or project permission changes', async () => {

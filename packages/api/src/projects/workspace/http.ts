@@ -3,11 +3,13 @@ import type { AppConfig, ChatProjectMethods } from '@librechat/data-schemas';
 import type { Request, Response } from 'express';
 import { createWorkspaceAttachments } from './attachment';
 import { createWorkspaceLifecycle } from './lifecycle';
+import { createWorkspaceDeletionReviews } from './review';
 import { getSafeErrorMetadata } from '~/utils/errors';
 
 type Storage = Parameters<typeof createWorkspaceAttachments>[0] &
   Parameters<typeof createWorkspaceLifecycle>[0] &
-  Pick<ChatProjectMethods, 'listRecoverableWorkspaceProjects'>;
+  Pick<ChatProjectMethods, 'listRecoverableWorkspaceProjects'> &
+  Parameters<typeof createWorkspaceDeletionReviews>[0];
 
 interface WorkspaceRequest extends Request {
   config?: AppConfig;
@@ -55,8 +57,57 @@ export function createWorkspaceHandlers(
 ) {
   const attachment = createWorkspaceAttachments(storage);
   const lifecycle = createWorkspaceLifecycle(storage);
+  const review = createWorkspaceDeletionReviews(storage);
 
   return {
+    async listReviews(req: WorkspaceRequest, res: Response): Promise<Response> {
+      const current = actor(req);
+      const projectId = req.params.projectId;
+      const settings = req.config?.projects?.workspace;
+      if (!current.id || !settings || !isValidObjectIdString(projectId)) {
+        return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
+      }
+      try {
+        const value = await review.list(
+          { user: current.id, tenantId: current.tenantId || null, projectId },
+          settings,
+        );
+        return value
+          ? send(res, { ok: true, value: { reviews: value } })
+          : send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
+      } catch (error) {
+        return failed(res, error);
+      }
+    },
+
+    async decideReview(req: WorkspaceRequest, res: Response): Promise<Response> {
+      const current = actor(req);
+      const { projectId, requestId } = req.params;
+      const settings = req.config?.projects?.workspace;
+      if (!current.id || !settings || !isValidObjectIdString(projectId)) {
+        return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
+      }
+      if (
+        typeof req.body?.approved !== 'boolean' ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(requestId)
+      ) {
+        return send(res, { ok: false, code: 'INVALID_PATH' });
+      }
+      try {
+        const outcome = await review.decide(
+          { user: current.id, tenantId: current.tenantId || null, projectId },
+          settings,
+          requestId,
+          req.body.approved,
+        );
+        if (outcome === 'unavailable') return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
+        if (outcome === 'changed') return send(res, { ok: false, code: 'CONFLICT' });
+        return send(res, { ok: true, value: { outcome } });
+      } catch (error) {
+        return failed(res, error);
+      }
+    },
+
     async listDeleted(req: WorkspaceRequest, res: Response): Promise<Response> {
       const current = actor(req);
       if (!req.config?.projects?.workspace || !current.id) {

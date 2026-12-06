@@ -37,6 +37,8 @@ router.get('/:projectId/files', handlers.listProjectFiles);
 router.post('/:projectId/files', configMiddleware, handlers.addProjectFile);
 router.delete('/:projectId/files/:fileId', handlers.removeProjectFile);
 router.get('/workspaces/deleted', configMiddleware, workspace.listDeleted);
+router.get('/:projectId/workspace/reviews', configMiddleware, workspace.listReviews);
+router.post('/:projectId/workspace/reviews/:requestId', configMiddleware, workspace.decideReview);
 router.get('/:projectId/workspace', configMiddleware, workspace.get);
 router.post('/:projectId/workspace', configMiddleware, workspace.attach);
 router.post('/:projectId/workspace/restore', configMiddleware, workspace.restore);
