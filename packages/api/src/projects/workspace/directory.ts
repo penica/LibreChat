@@ -9,6 +9,7 @@ const flags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 export interface WorkspaceIdentity {
   device: string;
   inode: string;
+  birth?: string;
 }
 
 export type WorkspaceOpenResult<T> =
@@ -23,16 +24,16 @@ function errorCode(error: unknown): string | undefined {
 }
 
 /** Walk one component at a time from open directory descriptors, never following symlinks. */
-export async function withWorkspace<T>(
+async function withDirectory<T>(
   root: string,
-  path: string,
+  path: string | null,
   options: { create?: boolean; expected?: WorkspaceIdentity },
   use: (
     folder: FileHandle,
     details: { identity: WorkspaceIdentity; created: boolean },
   ) => Promise<T>,
 ): Promise<WorkspaceOpenResult<T>> {
-  const segments = workspaceSegments(path);
+  const segments = path === null ? [] : workspaceSegments(path);
   const base = resolve(root);
   if (!segments || !isAbsolute(root) || base === parse(base).root) {
     return { ok: false, code: 'INVALID_PATH' };
@@ -75,10 +76,16 @@ export async function withWorkspace<T>(
       throw error;
     }
     const stat = await folder.stat({ bigint: true });
-    const identity = { device: stat.dev.toString(), inode: stat.ino.toString() };
+    const identity = {
+      device: stat.dev.toString(),
+      inode: stat.ino.toString(),
+      ...(stat.birthtimeNs > 0n ? { birth: stat.birthtimeNs.toString() } : {}),
+    };
     if (
       options.expected &&
-      (identity.device !== options.expected.device || identity.inode !== options.expected.inode)
+      (identity.device !== options.expected.device ||
+        identity.inode !== options.expected.inode ||
+        (options.expected.birth !== undefined && identity.birth !== options.expected.birth))
     ) {
       return { ok: false, code: 'REPLACED' };
     }
@@ -86,4 +93,24 @@ export async function withWorkspace<T>(
   } finally {
     await folder?.close();
   }
+}
+
+export function withWorkspace<T>(
+  root: string,
+  path: string,
+  options: { create?: boolean; expected?: WorkspaceIdentity },
+  use: (
+    folder: FileHandle,
+    details: { identity: WorkspaceIdentity; created: boolean },
+  ) => Promise<T>,
+): Promise<WorkspaceOpenResult<T>> {
+  return withDirectory(root, path, options, use);
+}
+
+/** Opens only the admin-configured root, without accepting a project-supplied path. */
+export function withWorkspaceRoot<T>(
+  root: string,
+  use: (folder: FileHandle) => Promise<T>,
+): Promise<WorkspaceOpenResult<T>> {
+  return withDirectory(root, null, {}, use);
 }

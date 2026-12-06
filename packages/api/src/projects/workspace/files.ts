@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { link, lstat, open, opendir, readFile, rename, unlink } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
-import { workspaceSegments } from './paths';
+import { workspaceSegments, workspaceInternalPrefix } from './paths';
 
 const noFollow = constants.O_NOFOLLOW | constants.O_NONBLOCK;
-const internal = '.librechat-workspace-';
+const internal = workspaceInternalPrefix;
 type Code = 'INVALID_PATH' | 'NOT_FOUND' | 'CONFLICT' | 'TOO_LARGE' | 'UNAVAILABLE';
 type Result<T> = { ok: true; value: T } | { ok: false; code: Code };
 
@@ -54,7 +54,7 @@ async function result<T>(run: () => Promise<T>): Promise<Result<T>> {
 
 function parts(path: string): string[] {
   const segments = workspaceSegments(path);
-  if (!segments || segments.some((name) => name.startsWith(internal))) {
+  if (!segments) {
     throw new Refusal('INVALID_PATH');
   }
   return segments;
@@ -122,11 +122,7 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
             if (scanned++ >= limits.entries) {
               return { entries, truncated: true };
             }
-            if (
-              item.name.startsWith(internal) ||
-              !workspaceSegments(item.name) ||
-              (!item.isFile() && !item.isDirectory())
-            ) {
+            if (!workspaceSegments(item.name) || (!item.isFile() && !item.isDirectory())) {
               continue;
             }
             entries.push({ name: item.name, kind: item.isDirectory() ? 'directory' : 'file' });

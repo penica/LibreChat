@@ -7,7 +7,7 @@ export interface WorkspaceProject {
 
 type WorkspaceFolder = {
   origin: 'created' | 'linked';
-  identity: { device: string; inode: string };
+  identity: { device: string; inode: string; birth?: string };
 };
 
 type WorkspaceState =

@@ -74,7 +74,13 @@ linux('project workspace attachment', () => {
       expect.any(String),
       { projectId, tenantId: owner.tenantId },
       expect.any(String),
-      { origin: 'created', identity: { device: expect.any(String), inode: expect.any(String) } },
+      {
+        origin: 'created',
+        identity: expect.objectContaining({
+          device: expect.any(String),
+          inode: expect.any(String),
+        }),
+      },
     );
   });
 
