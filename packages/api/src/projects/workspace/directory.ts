@@ -12,8 +12,7 @@ export interface WorkspaceIdentity {
 }
 
 export type WorkspaceOpenResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; code: 'INVALID_PATH' | 'UNAVAILABLE' | 'REPLACED' };
+  { ok: true; value: T } | { ok: false; code: 'INVALID_PATH' | 'UNAVAILABLE' | 'REPLACED' };
 
 function child(parent: FileHandle, name: string): string {
   return `/proc/self/fd/${parent.fd}/${name}`;

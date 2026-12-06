@@ -55,9 +55,10 @@ linux('withWorkspace', () => {
     await rename(join(root, 'project'), join(root, 'old'));
     await mkdir(join(root, 'project'));
     const use = jest.fn();
-    expect(
-      await withWorkspace(root, 'project', { expected: result.value.identity }, use),
-    ).toEqual({ ok: false, code: 'REPLACED' });
+    expect(await withWorkspace(root, 'project', { expected: result.value.identity }, use)).toEqual({
+      ok: false,
+      code: 'REPLACED',
+    });
     expect(use).not.toHaveBeenCalled();
   });
 });
