@@ -77,6 +77,18 @@ export interface ChatProjectMethods {
   ): Promise<IChatProject | null>;
   acquireProjectWorkspaceMutation(user: string, projectId: string, token: string): Promise<boolean>;
   releaseProjectWorkspaceMutation(user: string, projectId: string, token: string): Promise<void>;
+  archiveWorkspaceChatProject(
+    user: string,
+    projectId: string,
+    token: string,
+    deadline: Date,
+  ): Promise<boolean>;
+  restoreWorkspaceChatProject(
+    user: string,
+    projectId: string,
+    token: string,
+    now: Date,
+  ): Promise<boolean>;
   deleteChatProject(
     user: string,
     projectId: string,
@@ -327,7 +339,11 @@ export async function refreshChatProjectStatsForUser(
 
   const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
   const Conversation = mongoose.models.Conversation as Model<IConversation>;
-  const projectFilter = { _id: new mongoose.Types.ObjectId(projectId), user };
+  const projectFilter = {
+    _id: new mongoose.Types.ObjectId(projectId),
+    user,
+    workspaceDeleteAfter: { $exists: false },
+  };
   const conversationFilter = visibleProjectConversationFilter(user, projectId);
 
   for (let attempt = 0; attempt < PROJECT_STATS_REFRESH_MAX_ATTEMPTS; attempt++) {
@@ -387,7 +403,11 @@ export async function updateChatProjectLastConversationForUser(
     lastConversationId: conversation.conversationId,
   };
   const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
-  const projectFilter = { _id: new mongoose.Types.ObjectId(projectId), user };
+  const projectFilter = {
+    _id: new mongoose.Types.ObjectId(projectId),
+    user,
+    workspaceDeleteAfter: { $exists: false },
+  };
   const activityFilter = {
     ...projectFilter,
     $or: [{ lastConversationAt: null }, { lastConversationAt: { $lte: lastConversationAt } }],
@@ -513,6 +533,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     return await ChatProject.findOne({
       _id: new mongoose.Types.ObjectId(projectId),
       user,
+      workspaceDeleteAfter: { $exists: false },
     }).lean<IChatProject>();
   }
 
@@ -525,7 +546,9 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     const sortBy = normalizeSortBy(options.sortBy);
     const sortDirection = normalizeSortDirection(options.sortDirection);
     const sortOrder: SortOrder = sortDirection === 'asc' ? 1 : -1;
-    const filters: FilterQuery<IChatProjectDocument>[] = [{ user }];
+    const filters: FilterQuery<IChatProjectDocument>[] = [
+      { user, workspaceDeleteAfter: { $exists: false } },
+    ];
 
     if (options.search?.trim()) {
       const searchRegex = { $regex: escapeRegExp(options.search.trim()), $options: 'i' };
@@ -601,7 +624,11 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     if (input.description !== undefined) {
       update.description = input.description?.trim().slice(0, maxDescriptionLength) ?? '';
     }
-    const ownerFilter = { _id: new mongoose.Types.ObjectId(projectId), user };
+    const ownerFilter = {
+      _id: new mongoose.Types.ObjectId(projectId),
+      user,
+      workspaceDeleteAfter: { $exists: false },
+    };
     const expected = input.contextRevision;
     const hasExpected = typeof expected === 'number' && Number.isInteger(expected);
     const filter = hasExpected ? { ...ownerFilter, contextRevision: expected } : ownerFilter;
@@ -760,6 +787,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
         {
           _id: project._id,
           user,
+          workspaceDeleteAfter: { $exists: false },
           file_ids: { $ne: fileId },
           [`file_ids.${maxFiles - 1}`]: { $exists: false },
           ...(capsStorage && { contextRevision: project.contextRevision ?? 0 }),
@@ -813,7 +841,12 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     }
     const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
     const project = await ChatProject.findOneAndUpdate(
-      { _id: new mongoose.Types.ObjectId(projectId), user, file_ids: fileId },
+      {
+        _id: new mongoose.Types.ObjectId(projectId),
+        user,
+        file_ids: fileId,
+        workspaceDeleteAfter: { $exists: false },
+      },
       { $pull: { file_ids: fileId }, $inc: { contextRevision: 1 } },
       { new: true },
     ).lean<IChatProject>();
@@ -853,6 +886,50 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     );
   }
 
+  async function archiveWorkspaceChatProject(
+    user: string,
+    projectId: string,
+    token: string,
+    deadline: Date,
+  ): Promise<boolean> {
+    if (!isValidObjectIdString(projectId)) {
+      return false;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const result = await ChatProject.updateOne(
+      {
+        _id: new mongoose.Types.ObjectId(projectId),
+        user,
+        workspaceMutation: token,
+        workspaceDeleteAfter: { $exists: false },
+      },
+      { $set: { workspaceDeleteAfter: deadline }, $inc: { contextRevision: 1 } },
+    );
+    return result.modifiedCount === 1;
+  }
+
+  async function restoreWorkspaceChatProject(
+    user: string,
+    projectId: string,
+    token: string,
+    now: Date,
+  ): Promise<boolean> {
+    if (!isValidObjectIdString(projectId)) {
+      return false;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const result = await ChatProject.updateOne(
+      {
+        _id: new mongoose.Types.ObjectId(projectId),
+        user,
+        workspaceMutation: token,
+        workspaceDeleteAfter: { $gt: now },
+      },
+      { $unset: { workspaceDeleteAfter: '' }, $inc: { contextRevision: 1 } },
+    );
+    return result.modifiedCount === 1;
+  }
+
   async function deleteChatProject(
     user: string,
     projectId: string,
@@ -864,7 +941,11 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
 
     const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
     const Conversation = mongoose.models.Conversation as Model<IConversation>;
-    const projectFilter = { _id: new mongoose.Types.ObjectId(projectId), user };
+    const projectFilter = {
+      _id: new mongoose.Types.ObjectId(projectId),
+      user,
+      workspaceDeleteAfter: { $exists: false },
+    };
     const token = options?.workspaceGuard ? randomUUID() : null;
     if (token) {
       if (!(await acquireProjectWorkspaceMutation(user, projectId, token))) {
@@ -924,6 +1005,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
       const project = await ChatProject.findOne({
         _id: new mongoose.Types.ObjectId(normalizedProjectId),
         user,
+        workspaceDeleteAfter: { $exists: false },
       })
         .select('_id')
         .lean<IChatProject>();
@@ -968,6 +1050,8 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     updateChatProject,
     acquireProjectWorkspaceMutation,
     releaseProjectWorkspaceMutation,
+    archiveWorkspaceChatProject,
+    restoreWorkspaceChatProject,
     deleteChatProject,
     deleteUserChatProjects,
     addChatProjectFile,

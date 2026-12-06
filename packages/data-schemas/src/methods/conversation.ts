@@ -2608,6 +2608,7 @@ export function createConversationMethods(
           const project = await ChatProject.exists({
             _id: new mongoose.Types.ObjectId(candidate),
             user: userId,
+            workspaceDeleteAfter: { $exists: false },
           }).session(deps?.saveSession ?? null);
           if (project != null) {
             chatProjectIdOnInsert = candidate;
@@ -2849,6 +2850,7 @@ export function createConversationMethods(
               _id: new mongoose.Types.ObjectId(id),
               user: userId,
               tenantId: strictProject.tenantId,
+              workspaceDeleteAfter: { $exists: false },
             }).session(deps?.saveSession ?? null),
             strictProject.verify(),
           ]);
@@ -3725,6 +3727,7 @@ export function createConversationMethods(
       const ownedProjects = new Set<string>();
       if (candidatePairs.size > 0) {
         const owned = await ChatProject.find({
+          workspaceDeleteAfter: { $exists: false },
           $or: [...candidatePairs.values()].map(({ user, projectId }) => ({
             _id: new mongoose.Types.ObjectId(projectId),
             user,

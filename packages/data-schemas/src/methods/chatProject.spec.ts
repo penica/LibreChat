@@ -526,6 +526,36 @@ describe('ChatProject methods', () => {
     ).resolves.toMatchObject({ deletedCount: 1 });
   });
 
+  it('hides an archived workspace project and restores it without detaching chats', async () => {
+    const owner = 'archive-owner';
+    const project = await methods.createChatProject(owner, { name: 'Workspace' });
+    const id = project._id!.toString();
+    await createConversation(owner, 'workspace-chat', 'Workspace chat');
+    await methods.assignConversationToProject(owner, 'workspace-chat', id);
+    const now = new Date('2026-01-01');
+    const deadline = new Date('2026-01-31');
+
+    expect(await methods.archiveWorkspaceChatProject(owner, id, 'unheld', deadline)).toBe(false);
+    expect(await methods.acquireProjectWorkspaceMutation(owner, id, 'archive')).toBe(true);
+    expect(await methods.archiveWorkspaceChatProject(owner, id, 'archive', deadline)).toBe(true);
+    await methods.releaseProjectWorkspaceMutation(owner, id, 'archive');
+
+    await expect(methods.getChatProject(owner, id)).resolves.toBeNull();
+    await expect(methods.listChatProjects(owner)).resolves.toMatchObject({ projects: [] });
+    await expect(methods.updateChatProject(owner, id, { name: 'No' })).resolves.toBeNull();
+    await expect(methods.assignConversationToProject(owner, 'workspace-chat', id)).rejects.toThrow(
+      'Project not found',
+    );
+    expect(await methods.acquireProjectWorkspaceMutation(owner, id, 'restore')).toBe(true);
+    expect(await methods.restoreWorkspaceChatProject(owner, id, 'restore', deadline)).toBe(false);
+    expect(await methods.restoreWorkspaceChatProject(owner, id, 'restore', now)).toBe(true);
+    await methods.releaseProjectWorkspaceMutation(owner, id, 'restore');
+    await expect(methods.getChatProject(owner, id)).resolves.toMatchObject({ name: 'Workspace' });
+    await expect(
+      Conversation.findOne({ user: owner, conversationId: 'workspace-chat' }).lean(),
+    ).resolves.toMatchObject({ chatProjectId: id });
+  });
+
   it('deleting a project unassigns chats instead of deleting them', async () => {
     const project = await methods.createChatProject(user, { name: 'Delete me' });
     await createConversation(user, 'convo-1', 'First');

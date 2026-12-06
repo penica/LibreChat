@@ -22,4 +22,5 @@ export interface IChatProject {
 
 export interface IChatProjectDocument extends Omit<IChatProject, '_id'>, Document {
   workspaceMutation?: string;
+  workspaceDeleteAfter?: Date;
 }
