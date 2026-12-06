@@ -1534,6 +1534,21 @@ export function deleteProject(projectId: string): Promise<t.TDeleteChatProjectRe
   return request.delete(endpoints.projectById(projectId));
 }
 
+export function getProjectWorkspace(projectId: string): Promise<t.TProjectWorkspaceResponse> {
+  return request.get(endpoints.projectWorkspace(projectId));
+}
+
+export function attachProjectWorkspace(
+  projectId: string,
+  path: string,
+): Promise<t.TProjectWorkspaceResponse> {
+  return request.post(endpoints.projectWorkspace(projectId), { path });
+}
+
+export function restoreProjectWorkspace(projectId: string): Promise<{ restored: true }> {
+  return request.post(endpoints.projectWorkspaceRestore(projectId), {});
+}
+
 export function getProjectFiles(projectId: string): Promise<t.TChatProjectFile[]> {
   return request.get(endpoints.projectFiles(projectId));
 }

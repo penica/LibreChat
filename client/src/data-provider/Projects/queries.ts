@@ -8,6 +8,7 @@ import type {
   ProjectListResponse,
   TChatProject,
   TChatProjectFile,
+  TProjectWorkspaceResponse,
 } from 'librechat-data-provider';
 import type {
   UseInfiniteQueryOptions,
@@ -109,3 +110,13 @@ export const useProjectAvailableFilesInfiniteQuery = (
     enabled: canUse && Boolean(projectId) && (config?.enabled ?? true),
   });
 };
+
+export function useProjectWorkspaceQuery(projectId: string) {
+  const { canUse } = useProjectsAccess();
+  return useQuery<TProjectWorkspaceResponse>({
+    queryKey: [QueryKeys.projectWorkspace, projectId],
+    queryFn: () => dataService.getProjectWorkspace(projectId),
+    enabled: canUse && Boolean(projectId),
+    retry: false,
+  });
+}

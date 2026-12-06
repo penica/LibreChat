@@ -445,9 +445,17 @@ export type TChatProjectFile = {
   availability: 'ready' | 'unavailable';
 };
 
+export type TProjectWorkspace = {
+  path: string;
+  origin: 'created' | 'linked';
+};
+
+export type TProjectWorkspaceResponse = { workspace: TProjectWorkspace | null };
+
 export type TDeleteChatProjectResponse = {
   deletedCount: number;
   modifiedCount: number;
+  restoreUntil?: string;
 };
 
 export type TAssignConversationToProjectRequest = {

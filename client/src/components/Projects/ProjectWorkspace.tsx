@@ -44,6 +44,7 @@ import OpenSidebar from '~/components/Chat/Menus/OpenSidebar';
 import useDrawerViewport from '~/hooks/Nav/useDrawerViewport';
 import ProjectDeleteDialog from './ProjectDeleteDialog';
 import ProjectResources from './ProjectResources';
+import ProjectFolder from './ProjectFolder';
 import ProjectChatList from './ProjectChatList';
 import { clearMessagesCache } from '~/utils';
 import { ErrorCard } from '~/components/ui';
@@ -503,7 +504,12 @@ export default function ProjectWorkspace() {
       className="min-w-0"
     >
       <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 py-6 ps-4 md:ps-6">
-        <div className="pe-3">{detailsHeader}</div>
+        <div className="space-y-4 pe-3">
+          {detailsHeader}
+          {startupConfig?.projects?.workspaceEnabled === true && (
+            <ProjectFolder key={project._id} projectId={project._id} />
+          )}
+        </div>
         {/** The gutter before the workspace separator lives on each section rather than
          *  this column, so the details group reaches the panel edge and its horizontal
          *  separator overlaps the vertical one. Dragging that overlap resizes both

@@ -65,8 +65,11 @@ export const useDeleteProjectMutation = (): UseMutationResult<
     [],
   );
   return useMutation((projectId: string) => dataService.deleteProject(projectId), {
-    onSuccess: (_result, projectId) => {
-      clearActiveConversationProject(projectId);
+    onSuccess: (result, projectId) => {
+      if (!result.restoreUntil) {
+        clearActiveConversationProject(projectId);
+      }
+      queryClient.removeQueries([QueryKeys.projectWorkspace, projectId]);
       // Invalidate so an *active* project-detail observer refetches and settles into a
       // not-found state — consumers (e.g. ChatRoute) can then react to the deletion.
       // (Removing it instead leaves observers stuck loading under `refetchOnMount: false`.)
@@ -267,3 +270,14 @@ export const useRemoveProjectFileMutation = (): UseMutationResult<
     },
   );
 };
+
+export function useAttachProjectWorkspaceMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (path: string) => dataService.attachProjectWorkspace(projectId, path),
+    onSuccess: (result) => {
+      queryClient.setQueryData([QueryKeys.projectWorkspace, projectId], result);
+      void queryClient.invalidateQueries([QueryKeys.projectWorkspace, projectId]);
+    },
+  });
+}
