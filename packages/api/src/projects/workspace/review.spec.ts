@@ -47,7 +47,9 @@ linux('project workspace deletion review', () => {
 
   function setup() {
     const db = {
-      getChatProject: jest.fn().mockResolvedValue({ user: scope.user, tenantId: scope.tenantId }),
+      getWorkspaceProjectAccess: jest
+        .fn()
+        .mockImplementation(async (_user, tenant) => (tenant === scope.tenantId ? 'owner' : null)),
       getProjectWorkspace: jest.fn().mockResolvedValue({
         path: 'docs',
         state: { phase: 'active', identity, origin: 'created' },

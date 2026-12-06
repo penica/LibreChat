@@ -508,6 +508,33 @@ describe('ChatProject methods', () => {
     expect(refreshedSecond?.conversationCount).toBe(1);
   });
 
+  it('limits workspace grants to explicitly invited members without exposing owner files', async () => {
+    const owner = 'workspace-owner';
+    const collaborator = '507f1f77bcf86cd799439011';
+    const overflow = '507f1f77bcf86cd799439012';
+    const project = await methods.createChatProject(owner, {
+      name: 'Workspace grant',
+      instructions: 'Private instructions',
+    });
+    const id = project._id!.toString();
+    await expect(methods.getWorkspaceProjectAccess(collaborator, null, id)).resolves.toBeNull();
+    expect(await methods.addWorkspaceCollaborator(owner, null, id, collaborator, 1)).toBe(true);
+    expect(await methods.addWorkspaceCollaborator(owner, null, id, overflow, 1)).toBe(false);
+    await expect(methods.getWorkspaceProjectAccess(collaborator, null, id)).resolves.toBe(
+      'collaborator',
+    );
+    await expect(methods.getWorkspaceProjectAccess(collaborator, 'foreign', id)).resolves.toBeNull();
+    const shared = await methods.getCollaborativeChatProject(collaborator, null, id);
+    expect(shared).toMatchObject({ name: 'Workspace grant', conversationCount: 0 });
+    expect(shared?.instructions).toBeUndefined();
+    expect(shared?.file_ids).toBeUndefined();
+    expect(await methods.removeWorkspaceCollaborator(collaborator, null, id, collaborator)).toBe(
+      false,
+    );
+    expect(await methods.removeWorkspaceCollaborator(owner, null, id, collaborator)).toBe(true);
+    await expect(methods.getWorkspaceProjectAccess(collaborator, null, id)).resolves.toBeNull();
+  });
+
   it('refuses guarded project deletion while an attachment owns the mutation', async () => {
     const owner = 'workspace-owner';
     const project = await methods.createChatProject(owner, { name: 'Workspace' });

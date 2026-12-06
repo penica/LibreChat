@@ -59,6 +59,8 @@ const chatProjectSchema: Schema<IChatProjectDocument> = new Schema<IChatProjectD
     },
     /** Serializes workspace attachment with project deletion. Never returned to clients. */
     workspaceMutation: { type: String, select: false },
+    /** Explicit workspace grants, separate from access to the owner's conversations. */
+    workspaceCollaborators: { type: [String], default: undefined, select: false },
     /** Presence hides a project but keeps its conversations and files recoverable. */
     workspaceDeleteAfter: { type: Date, select: false },
     /** Claimed only while `projects.maxProjectsPerUser` is set; see the index below. */
@@ -73,6 +75,10 @@ const chatProjectSchema: Schema<IChatProjectDocument> = new Schema<IChatProjectD
 chatProjectSchema.index(
   { workspaceDeleteAfter: 1 },
   { partialFilterExpression: { workspaceDeleteAfter: { $exists: true } } },
+);
+chatProjectSchema.index(
+  { tenantId: 1, workspaceCollaborators: 1, _id: -1 },
+  { partialFilterExpression: { workspaceCollaborators: { $exists: true } } },
 );
 chatProjectSchema.index({ user: 1, name: 1, _id: 1 });
 chatProjectSchema.index({ user: 1, createdAt: -1, _id: -1 });

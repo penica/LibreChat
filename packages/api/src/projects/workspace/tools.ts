@@ -97,7 +97,7 @@ type Scope = {
   deletionReviewTtlMs: number;
 };
 
-type Storage = Pick<ChatProjectMethods, 'getChatProject'> &
+type Storage = Pick<ChatProjectMethods, 'getWorkspaceProjectAccess'> &
   Pick<ProjectWorkspaceMethods, 'getProjectWorkspace'> &
   Pick<WorkspaceReviewMethods, 'saveWorkspaceDeletionReview'> &
   WorkspaceTemporaryMethods & {
@@ -115,8 +115,7 @@ export async function createProjectWorkspaceToolset(scope: Scope, storage: Stora
 
   async function authorized() {
     if (!(await storage.canUseProjects())) return null;
-    const project = await storage.getChatProject(user, projectId);
-    if (!project || project.user !== user || (project.tenantId || null) !== tenantId) return null;
+    if (!(await storage.getWorkspaceProjectAccess(user, tenantId, projectId))) return null;
     const claim = await storage.getProjectWorkspace(key, { tenantId, projectId });
     return claim?.state.phase === 'active'
       ? { path: claim.path, identity: claim.state.identity }

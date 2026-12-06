@@ -10,7 +10,7 @@ import { workspaceFiles } from './files';
 type Scope = { user: string; tenantId: string | null; projectId: string };
 type Settings = { root: string; maxToolEntries: number; maxToolFileBytes: number };
 type Storage = WorkspaceReviewMethods &
-  Pick<ChatProjectMethods, 'getChatProject'> &
+  Pick<ChatProjectMethods, 'getWorkspaceProjectAccess'> &
   Pick<ProjectWorkspaceMethods, 'getProjectWorkspace'> & {
     getConvo: (
       user: string,
@@ -20,8 +20,7 @@ type Storage = WorkspaceReviewMethods &
 
 export function createWorkspaceDeletionReviews(storage: Storage) {
   async function active(scope: Scope, key: string) {
-    const project = await storage.getChatProject(scope.user, scope.projectId);
-    if (!project || project.user !== scope.user || (project.tenantId || null) !== scope.tenantId) {
+    if (!(await storage.getWorkspaceProjectAccess(scope.user, scope.tenantId, scope.projectId))) {
       return null;
     }
     const claim = await storage.getProjectWorkspace(key, {

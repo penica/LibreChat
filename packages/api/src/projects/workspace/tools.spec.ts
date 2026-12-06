@@ -19,7 +19,7 @@ function storage(identity: { device: string; inode: string }) {
     saveTemporaryWorkspaceItem: jest.fn().mockResolvedValue(undefined),
     getTemporaryWorkspaceItem: jest.fn().mockResolvedValue(null),
     forgetTemporaryWorkspaceItem: jest.fn().mockResolvedValue(undefined),
-    getChatProject: jest.fn().mockResolvedValue({ user: scope.user, tenantId: scope.tenantId }),
+    getWorkspaceProjectAccess: jest.fn().mockResolvedValue('owner'),
     getConvo: jest.fn().mockResolvedValue({
       user: scope.user,
       tenantId: scope.tenantId,
@@ -141,6 +141,23 @@ linux('project workspace tools', () => {
     await expect(readFile(join(root, 'docs/notes'), 'utf8')).resolves.toBe('ordinary');
   });
 
+  it('lets a collaborator write while the grant is current and rejects later calls after revocation', async () => {
+    const db = storage(identity);
+    db.getWorkspaceProjectAccess.mockResolvedValue('collaborator');
+    const tools = await createProjectWorkspaceToolset({ ...scope, root }, db);
+    if (!tools) throw new Error('Workspace tools unavailable');
+    const registry = new Map(tools.definitions.map((def) => [def.name, def]));
+    const [write] = tools.load(['project_workspace_write'], registry);
+    await expect(write.invoke({ path: 'notes', content: 'shared', mode: 'create' })).resolves.toBe(
+      '{"bytes":6}',
+    );
+    db.getWorkspaceProjectAccess.mockResolvedValue(null);
+    await expect(
+      write.invoke({ path: 'notes', content: 'revoked', mode: 'replace' }),
+    ).resolves.toBe('Project workspace unavailable.');
+    await expect(readFile(join(root, 'docs/notes'), 'utf8')).resolves.toBe('shared');
+  });
+
   it('refuses tool calls after project membership or project permission changes', async () => {
     const db = storage(identity);
     const tools = await createProjectWorkspaceToolset({ ...scope, root }, db);
@@ -159,9 +176,9 @@ linux('project workspace tools', () => {
     const db = storage(identity);
     db.getProjectWorkspace.mockResolvedValueOnce(null);
     await expect(createProjectWorkspaceToolset({ ...scope, root }, db)).resolves.toBeNull();
-    db.getChatProject.mockResolvedValueOnce(null);
+    db.getWorkspaceProjectAccess.mockResolvedValueOnce(null);
     await expect(createProjectWorkspaceToolset({ ...scope, root }, db)).resolves.toBeNull();
-    db.getChatProject.mockResolvedValueOnce({ user: 'someone-else', tenantId: scope.tenantId });
+    db.getWorkspaceProjectAccess.mockResolvedValueOnce(null);
     await expect(createProjectWorkspaceToolset({ ...scope, root }, db)).resolves.toBeNull();
   });
 });

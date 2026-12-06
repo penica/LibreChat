@@ -925,7 +925,7 @@ const initializeClientWithProvider = async ({
         },
       },
       {
-        getChatProject: db.getChatProject,
+        getWorkspaceProjectAccess: db.getWorkspaceProjectAccess,
         getProjectWorkspace: db.getProjectWorkspace,
         saveWorkspaceDeletionReview: db.saveWorkspaceDeletionReview,
         saveTemporaryWorkspaceItem: db.saveTemporaryWorkspaceItem,
