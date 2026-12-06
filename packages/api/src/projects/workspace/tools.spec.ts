@@ -16,6 +16,9 @@ function storage(identity: { device: string; inode: string }) {
   return {
     canUseProjects: jest.fn().mockResolvedValue(true),
     saveWorkspaceDeletionReview: jest.fn().mockResolvedValue(undefined),
+    saveTemporaryWorkspaceItem: jest.fn().mockResolvedValue(undefined),
+    getTemporaryWorkspaceItem: jest.fn().mockResolvedValue(null),
+    forgetTemporaryWorkspaceItem: jest.fn().mockResolvedValue(undefined),
     getChatProject: jest.fn().mockResolvedValue({ user: scope.user, tenantId: scope.tenantId }),
     getConvo: jest.fn().mockResolvedValue({
       user: scope.user,
@@ -83,6 +86,59 @@ linux('project workspace tools', () => {
       }),
     );
     await expect(readFile(join(root, 'docs/notes'), 'utf8')).resolves.toBe('keep until approval');
+  });
+
+  it('only lets the creating chat clean up explicitly owned temporary items', async () => {
+    const db = storage(identity);
+    const tracked = new Map<string, { identity: string; kind: 'file' | 'directory' }>();
+    db.saveTemporaryWorkspaceItem.mockImplementation(async (owner, path, item) => {
+      tracked.set(`${owner.conversationId}:${path}`, item);
+    });
+    db.getTemporaryWorkspaceItem.mockImplementation(async (owner, path) => {
+      return tracked.get(`${owner.conversationId}:${path}`) ?? null;
+    });
+    db.forgetTemporaryWorkspaceItem.mockImplementation(async (owner, path) => {
+      tracked.delete(`${owner.conversationId}:${path}`);
+    });
+
+    const first = await createProjectWorkspaceToolset({ ...scope, root }, db);
+    const second = await createProjectWorkspaceToolset(
+      { ...scope, root, conversationId: 'other-chat' },
+      db,
+    );
+    if (!first || !second) throw new Error('Workspace tools unavailable');
+    const registry = new Map(first.definitions.map((def) => [def.name, def]));
+    const otherRegistry = new Map(second.definitions.map((def) => [def.name, def]));
+    const [create] = first.load(['project_workspace_mkdir'], registry);
+    const [write] = first.load(['project_workspace_write'], registry);
+    const [remove] = first.load(['project_workspace_delete_temporary'], registry);
+    const [other] = second.load(['project_workspace_delete_temporary'], otherRegistry);
+    await expect(create.invoke({ path: 'scratch', space: 'temporary' })).resolves.toBe(
+      '{"created":true}',
+    );
+    await expect(
+      write.invoke({
+        path: 'scratch/notes',
+        content: 'temporary',
+        mode: 'create',
+        space: 'temporary',
+      }),
+    ).resolves.toBe('{"bytes":9}');
+    await expect(
+      write.invoke({
+        path: 'scratch/notes',
+        content: 'updated',
+        mode: 'replace',
+        space: 'temporary',
+      }),
+    ).resolves.toBe('{"bytes":7}');
+    await writeFile(join(root, 'docs/notes'), 'ordinary');
+    await expect(other.invoke({ path: 'scratch/notes' })).resolves.toBe('NOT_FOUND');
+    await expect(remove.invoke({ path: 'notes' })).resolves.toBe('NOT_FOUND');
+    await expect(remove.invoke({ path: 'scratch' })).resolves.toBe('TOO_LARGE');
+    await expect(remove.invoke({ path: 'scratch/notes' })).resolves.toBe('{"removed":true}');
+    await expect(remove.invoke({ path: 'scratch' })).resolves.toBe('{"removed":true}');
+    await expect(readFile(join(root, 'docs/notes'), 'utf8')).resolves.toBe('ordinary');
   });
 
   it('refuses tool calls after project membership or project permission changes', async () => {

@@ -47,10 +47,10 @@ export function createWorkspaceReviewMethods(mongoose: Mongoose) {
       const _id = rowId(input);
       const db = collection();
       try {
-        await db.replaceOne({ _id }, { _id, ...input }, { upsert: true });
+        await db.replaceOne({ _id }, input, { upsert: true });
       } catch (error) {
         if ((error as { code?: number } | null)?.code !== 11000) throw error;
-        await db.replaceOne({ _id }, { _id, ...input });
+        await db.replaceOne({ _id }, input);
       }
     },
 

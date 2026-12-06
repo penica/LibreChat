@@ -2,6 +2,7 @@ import { Mongoose } from 'mongoose';
 import type { MongoMemoryServer } from 'mongodb-memory-server';
 import { createProjectWorkspaceMethods } from './projectWorkspace';
 import { createWorkspaceReviewMethods } from './workspaceReview';
+import { createWorkspaceTemporaryMethods } from './workspaceTemporary';
 
 const folder = { origin: 'created' as const, identity: { device: '1', inode: '7' } };
 const project = { projectId: 'owner-project', tenantId: 'tenant-a' };
@@ -151,5 +152,24 @@ describe('project workspace registry', () => {
       review.consumeWorkspaceDeletionReview(owner, root, 'second', now),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('scopes temporary ownership proofs to the original chat and identity', async () => {
+    const temporary = createWorkspaceTemporaryMethods(mongoose);
+    const owner = { user: 'alice', rootKey: root, conversationId: 'original', ...project };
+    const item = { identity: '1:2:3', kind: 'file' as const };
+    await temporary.saveTemporaryWorkspaceItem(owner, 'scratch/notes', item);
+    await expect(
+      temporary.getTemporaryWorkspaceItem({ ...owner, conversationId: 'other' }, 'scratch/notes'),
+    ).resolves.toBeNull();
+    await temporary.forgetTemporaryWorkspaceItem(owner, 'scratch/notes', {
+      ...item,
+      identity: 'wrong',
+    });
+    await expect(temporary.getTemporaryWorkspaceItem(owner, 'scratch/notes')).resolves.toEqual(
+      item,
+    );
+    await temporary.forgetTemporaryWorkspaceItem(owner, 'scratch/notes', item);
+    await expect(temporary.getTemporaryWorkspaceItem(owner, 'scratch/notes')).resolves.toBeNull();
   });
 });

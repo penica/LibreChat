@@ -264,6 +264,58 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
       });
     },
 
+    inspectTemporary(path: string) {
+      return result(async () => {
+        const segments = parts(path);
+        const leaf = segments.pop()!;
+        return inDirectory(root, segments, async (dir, mount) => {
+          const target = reference(dir, leaf);
+          const stat = await lstat(target, { bigint: true });
+          if (stat.birthtimeNs <= 0n) throw new Refusal('UNAVAILABLE');
+          if (!stat.isFile() && !stat.isDirectory()) throw new Refusal('INVALID_PATH');
+          const file = stat.isDirectory()
+            ? await open(target, noFollow | constants.O_DIRECTORY)
+            : await verifiedFile(target, mount);
+          try {
+            await sameMount(file, mount);
+            const held = await file.stat({ bigint: true });
+            if (
+              held.dev !== stat.dev ||
+              held.ino !== stat.ino ||
+              held.birthtimeNs !== stat.birthtimeNs
+            ) {
+              throw new Refusal('CONFLICT');
+            }
+            return {
+              identity: `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`,
+              kind: stat.isDirectory() ? ('directory' as const) : ('file' as const),
+            };
+          } finally {
+            await file.close();
+          }
+        });
+      });
+    },
+
+    removeTemporary(path: string, expected: { identity: string; kind: 'file' | 'directory' }) {
+      return result(async () => {
+        const segments = parts(path);
+        const leaf = segments.pop()!;
+        return inDirectory(root, segments, async (dir, mount) => {
+          const budget = { left: 1 };
+          const tree = await inspectTree(dir, leaf, mount, budget);
+          if (
+            tree.identity !== expected.identity ||
+            (tree.children !== undefined ? 'directory' : 'file') !== expected.kind
+          ) {
+            throw new Refusal('CONFLICT');
+          }
+          await deleteTree(dir, tree, mount);
+          return { removed: true as const };
+        });
+      });
+    },
+
     previewDeletion(path: string) {
       return result(async () => {
         const segments = parts(path);
@@ -295,7 +347,12 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
       });
     },
 
-    write(path: string, content: Buffer, mode: 'create' | 'replace') {
+    write(
+      path: string,
+      content: Buffer,
+      mode: 'create' | 'replace',
+      temporary?: { expected?: string },
+    ) {
       return result(async () => {
         const segments = parts(path);
         const leaf = segments.pop()!;
@@ -310,6 +367,12 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
             const existing = await verifiedFile(target, mount);
             try {
               const stat = await existing.stat({ bigint: true });
+              if (
+                temporary &&
+                temporary.expected !== `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`
+              ) {
+                throw new Refusal('CONFLICT');
+              }
               expected = stat;
               permissions = Number(stat.mode & 0o777n);
             } finally {
@@ -322,6 +385,8 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
             await file.writeFile(content);
             await file.chmod(permissions);
             await file.sync();
+            const created = temporary ? await file.stat({ bigint: true }) : undefined;
+            if (created && created.birthtimeNs <= 0n) throw new Refusal('UNAVAILABLE');
             if (expected) {
               const current = await lstat(target, { bigint: true });
               if (
@@ -337,7 +402,12 @@ export function workspaceFiles(root: FileHandle, limits: { bytes: number; entrie
             } else {
               await link(temp, target);
             }
-            return { bytes: content.length };
+            return {
+              bytes: content.length,
+              ...(created
+                ? { identity: `${created.dev}:${created.ino}:${created.birthtimeNs}` }
+                : {}),
+            };
           } finally {
             await file.close();
             await unlink(temp).catch((error: NodeJS.ErrnoException) => {
