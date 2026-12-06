@@ -164,7 +164,11 @@ test.describe('server project workspace', () => {
         collaborator,
         'E2E_PROJECT_WORKSPACE:create:after-revocation.txt',
       );
-      await expect(collaborator.getByText('E2E project workspace tool unavailable')).toBeVisible();
+      await expect(
+        collaborator
+          .getByTestId('screenshot-target')
+          .getByText('E2E project workspace tool unavailable'),
+      ).toBeVisible();
       await expect
         .poll(() =>
           readFile(join(root, folder, 'after-revocation.txt'), 'utf8').catch(
