@@ -9,6 +9,8 @@ const mockQuery = jest.fn();
 const mockAttach = jest.fn();
 
 jest.mock('~/data-provider', () => ({
+  useWorkspaceDeletionReviewsQuery: () => ({ data: undefined }),
+  useDecideWorkspaceDeletionMutation: () => ({}),
   useProjectWorkspaceQuery: (...args: unknown[]) => mockQuery(...args),
   useAttachProjectWorkspaceMutation: (...args: unknown[]) => mockAttach(...args),
 }));
@@ -21,6 +23,7 @@ jest.mock('@librechat/client', () => {
     Input: (props: ComponentProps<'input'>) => createElement('input', props),
     Label: (props: ComponentProps<'label'>) => createElement('label', props),
     Spinner: () => createElement('span'),
+    OGDialog: () => null,
   };
 });
 

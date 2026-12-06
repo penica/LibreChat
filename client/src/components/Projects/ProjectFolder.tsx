@@ -3,6 +3,7 @@ import { Button, Input, Label, Spinner } from '@librechat/client';
 import type { FormEvent } from 'react';
 import { useAttachProjectWorkspaceMutation, useProjectWorkspaceQuery } from '~/data-provider';
 import { useLocalize } from '~/hooks';
+import DeletionReviews from './DeletionReviews';
 
 export default function ProjectFolder({ projectId }: { projectId: string }) {
   const localize = useLocalize();
@@ -36,9 +37,12 @@ export default function ProjectFolder({ projectId }: { projectId: string }) {
           </Button>
         </div>
       ) : query.data?.workspace ? (
-        <p className="break-all text-sm">
-          {localize('com_ui_project_workspace_attached')} <code>{query.data.workspace.path}</code>
-        </p>
+        <div className="space-y-2">
+          <p className="break-all text-sm">
+            {localize('com_ui_project_workspace_attached')} <code>{query.data.workspace.path}</code>
+          </p>
+          <DeletionReviews projectId={projectId} />
+        </div>
       ) : (
         <form className="space-y-2" onSubmit={submit}>
           <Label htmlFor={`${id}-path`}>{localize('com_ui_project_workspace_path')}</Label>

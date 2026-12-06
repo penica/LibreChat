@@ -306,6 +306,11 @@ export const projectWorkspace = (projectId: string) => `${projectById(projectId)
 export const deletedWorkspaceProjects = (cursor?: string) =>
   `${projectsRoot}/workspaces/deleted${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
 
+export const projectWorkspaceReviews = (projectId: string) =>
+  `${projectWorkspace(projectId)}/reviews`;
+export const projectWorkspaceReview = (projectId: string, requestId: string) =>
+  `${projectWorkspaceReviews(projectId)}/${encodeURIComponent(requestId)}`;
+
 export const projectWorkspaceRestore = (projectId: string) => `${projectWorkspace(projectId)}/restore`;
 
 export const projectFiles = (projectId: string) => `${projectById(projectId)}/files`;

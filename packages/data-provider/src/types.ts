@@ -455,6 +455,14 @@ export type TRecoverableWorkspaceProjects = {
   nextCursor: string | null;
 };
 
+export type TWorkspaceDeletionReview = {
+  requestId: string;
+  conversationId: string;
+  path: string;
+  entries: number;
+  expiresAt: string;
+};
+
 export type TProjectWorkspaceResponse = { workspace: TProjectWorkspace | null };
 
 export type TDeleteChatProjectResponse = {

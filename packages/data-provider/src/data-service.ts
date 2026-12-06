@@ -1551,6 +1551,20 @@ export function listDeletedWorkspaceProjects(
   return request.get(endpoints.deletedWorkspaceProjects(cursor));
 }
 
+export function listWorkspaceDeletionReviews(
+  projectId: string,
+): Promise<{ reviews: t.TWorkspaceDeletionReview[] }> {
+  return request.get(endpoints.projectWorkspaceReviews(projectId));
+}
+
+export function decideWorkspaceDeletionReview(
+  projectId: string,
+  requestId: string,
+  approved: boolean,
+): Promise<{ outcome: 'removed' | 'denied' }> {
+  return request.post(endpoints.projectWorkspaceReview(projectId, requestId), { approved });
+}
+
 export function restoreProjectWorkspace(projectId: string): Promise<{ restored: true }> {
   return request.post(endpoints.projectWorkspaceRestore(projectId), {});
 }

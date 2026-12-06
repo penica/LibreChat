@@ -132,3 +132,14 @@ export function useDeletedWorkspaceProjectsQuery() {
     retry: false,
   });
 }
+
+export function useWorkspaceDeletionReviewsQuery(projectId: string, open: boolean) {
+  const { canUse } = useProjectsAccess();
+  return useQuery({
+    queryKey: [QueryKeys.workspaceDeletionReviews, projectId],
+    queryFn: () => dataService.listWorkspaceDeletionReviews(projectId),
+    enabled: canUse && Boolean(projectId) && open,
+    retry: false,
+    refetchInterval: open ? 5000 : false,
+  });
+}
