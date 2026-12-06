@@ -59,6 +59,8 @@ const chatProjectSchema: Schema<IChatProjectDocument> = new Schema<IChatProjectD
     },
     /** Serializes workspace attachment with project deletion. Never returned to clients. */
     workspaceMutation: { type: String, select: false },
+    /** Opaque binding prevents deleting a project while its workspace root is unavailable. */
+    workspaceRootBinding: { type: String, select: false },
     /** Explicit workspace grants, separate from access to the owner's conversations. */
     workspaceCollaborators: { type: [String], default: undefined, select: false },
     /** Presence hides a project but keeps its conversations and files recoverable. */

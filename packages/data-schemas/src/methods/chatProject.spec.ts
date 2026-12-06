@@ -523,7 +523,9 @@ describe('ChatProject methods', () => {
     await expect(methods.getWorkspaceProjectAccess(collaborator, null, id)).resolves.toBe(
       'collaborator',
     );
-    await expect(methods.getWorkspaceProjectAccess(collaborator, 'foreign', id)).resolves.toBeNull();
+    await expect(
+      methods.getWorkspaceProjectAccess(collaborator, 'foreign', id),
+    ).resolves.toBeNull();
     const shared = await methods.getCollaborativeChatProject(collaborator, null, id);
     expect(shared).toMatchObject({ name: 'Workspace grant', conversationCount: 0 });
     expect(shared?.instructions).toBeUndefined();
@@ -551,6 +553,22 @@ describe('ChatProject methods', () => {
     await expect(
       methods.deleteChatProject(owner, id, { workspaceGuard: true }),
     ).resolves.toMatchObject({ deletedCount: 1 });
+  });
+
+  it('keeps a bound workspace project from ordinary deletion when configuration is absent', async () => {
+    const owner = 'bound-project-owner';
+    const project = await methods.createChatProject(owner, { name: 'Bound workspace' });
+    const id = project._id!.toString();
+    expect(await methods.acquireProjectWorkspaceMutation(owner, id, 'attach')).toBe(true);
+    expect(await methods.bindProjectWorkspaceRoot(owner, id, 'attach', 'first-root')).toBe(true);
+    expect(await methods.bindProjectWorkspaceRoot(owner, id, 'attach', 'other-root')).toBe(false);
+    await methods.releaseProjectWorkspaceMutation(owner, id, 'attach');
+    await expect(methods.deleteChatProject(owner, id)).rejects.toMatchObject({
+      code: 'CHAT_PROJECT_WORKSPACE_BOUND',
+    });
+    await expect(methods.getChatProject(owner, id)).resolves.toMatchObject({
+      name: 'Bound workspace',
+    });
   });
 
   it('hides an archived workspace project and restores it without detaching chats', async () => {

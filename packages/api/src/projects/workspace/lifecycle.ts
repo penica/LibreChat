@@ -51,8 +51,12 @@ export function createWorkspaceLifecycle(storage: Storage) {
       if (!current || current.tenantId !== tenantId) {
         return { ok: false, code: 'PROJECT_NOT_FOUND' };
       }
+      const key = workspaceRootKey(root);
+      if (current.rootKey && current.rootKey !== key) {
+        return { ok: false, code: 'CONFLICT' };
+      }
       return await run({
-        key: workspaceRootKey(root),
+        key,
         token,
         tenantId,
         deadline: current.deadline,

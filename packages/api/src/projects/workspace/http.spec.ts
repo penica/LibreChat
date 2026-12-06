@@ -32,6 +32,7 @@ function setup() {
     scheduleProjectWorkspaceDeletion: jest.fn(),
     restoreProjectWorkspace: jest.fn(),
     getProjectWorkspace: jest.fn(),
+    bindProjectWorkspaceRoot: jest.fn().mockResolvedValue(true),
     acquireProjectWorkspaceMutation: jest.fn(),
     releaseProjectWorkspaceMutation: jest.fn(),
     reserveProjectWorkspace: jest.fn(),

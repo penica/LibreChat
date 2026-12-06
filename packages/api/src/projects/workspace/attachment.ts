@@ -13,7 +13,11 @@ type Storage = Pick<
 > &
   Pick<
     ChatProjectMethods,
-    'getChatProject' | 'acquireProjectWorkspaceMutation' | 'releaseProjectWorkspaceMutation'
+    | 'getChatProject'
+    | 'acquireProjectWorkspaceMutation'
+    | 'releaseProjectWorkspaceMutation'
+    | 'bindProjectWorkspaceRoot'
+    | 'getWorkspaceProjectLifecycle'
   >;
 
 type Actor = { id: string; tenantId?: string | null };
@@ -88,6 +92,10 @@ export function createWorkspaceAttachments(storage: Storage) {
       }
 
       try {
+        const lifecycle = await storage.getWorkspaceProjectLifecycle(actor.id, projectId);
+        if (!lifecycle || lifecycle.deadline || (lifecycle.rootKey && lifecycle.rootKey !== key)) {
+          return { ok: false, code: 'CONFLICT' };
+        }
         if (!(await storage.reserveProjectWorkspace(key, project, path, token))) {
           return { ok: false, code: 'CONFLICT' };
         }
@@ -105,6 +113,9 @@ export function createWorkspaceAttachments(storage: Storage) {
           };
         }
 
+        if (!(await storage.bindProjectWorkspaceRoot(actor.id, projectId, token, key))) {
+          return { ok: false, code: 'CONFLICT' };
+        }
         const origin = opened.value.created ? 'created' : 'linked';
         // Keep the reservation if activation throws: its write may have succeeded, and the
         // directory must not be made available to another project on an uncertain outcome.

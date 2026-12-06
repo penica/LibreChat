@@ -110,10 +110,16 @@ export interface ChatProjectMethods {
   ): Promise<boolean>;
   acquireProjectWorkspaceMutation(user: string, projectId: string, token: string): Promise<boolean>;
   releaseProjectWorkspaceMutation(user: string, projectId: string, token: string): Promise<void>;
+  bindProjectWorkspaceRoot(
+    user: string,
+    projectId: string,
+    token: string,
+    rootKey: string,
+  ): Promise<boolean>;
   getWorkspaceProjectLifecycle(
     user: string,
     projectId: string,
-  ): Promise<{ tenantId: string | null; deadline: Date | null } | null>;
+  ): Promise<{ tenantId: string | null; deadline: Date | null; rootKey?: string } | null>;
   listRecoverableWorkspaceProjects(
     user: string,
     tenantId: string | null,
@@ -185,6 +191,7 @@ export type ChatProjectLimits = Pick<
 
 export type ChatProjectErrorCode =
   | 'CHAT_PROJECT_BUSY'
+  | 'CHAT_PROJECT_WORKSPACE_BOUND'
   | 'CHAT_PROJECT_LIMIT'
   | 'CHAT_PROJECT_FILES_OFF'
   | 'CHAT_PROJECT_FILE_TOO_LARGE'
@@ -931,7 +938,10 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     })
       .select('user')
       .lean<Pick<IChatProject, 'user'>>();
-    return project ? (project.user === user ? 'owner' : 'collaborator') : null;
+    if (!project) {
+      return null;
+    }
+    return project.user === user ? 'owner' : 'collaborator';
   }
 
   async function getCollaborativeChatProject(
@@ -954,7 +964,11 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     return shared ? { ...shared, conversationCount: 0 } : null;
   }
 
-  async function listSharedWorkspaceProjects(user: string, tenantId: string | null, cursor?: string) {
+  async function listSharedWorkspaceProjects(
+    user: string,
+    tenantId: string | null,
+    cursor?: string,
+  ) {
     const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
     const limit = normalizeLimit();
     const rows = await ChatProject.find({
@@ -969,11 +983,20 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
       .select('name')
       .limit(limit + 1)
       .lean<{ _id: Types.ObjectId; name: string }[]>();
-    const projects = rows.slice(0, limit).map((row) => ({ id: row._id.toString(), name: row.name }));
-    return { projects, nextCursor: rows.length > limit ? (projects.at(-1)?.id ?? null) : null };
+    const projects = rows
+      .slice(0, limit)
+      .map((row) => ({ id: row._id.toString(), name: row.name }));
+    return {
+      projects,
+      nextCursor: rows.length > limit ? (projects[projects.length - 1]?.id ?? null) : null,
+    };
   }
 
-  async function listWorkspaceCollaboratorIds(owner: string, tenantId: string | null, projectId: string) {
+  async function listWorkspaceCollaboratorIds(
+    owner: string,
+    tenantId: string | null,
+    projectId: string,
+  ) {
     if (!isValidObjectIdString(projectId)) {
       return null;
     }
@@ -1077,19 +1100,49 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     );
   }
 
+  async function bindProjectWorkspaceRoot(
+    user: string,
+    projectId: string,
+    token: string,
+    rootKey: string,
+  ): Promise<boolean> {
+    if (!isValidObjectIdString(projectId)) {
+      return false;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const result = await ChatProject.updateOne(
+      {
+        _id: new mongoose.Types.ObjectId(projectId),
+        user,
+        workspaceMutation: token,
+        workspaceDeleteAfter: { $exists: false },
+        $or: [{ workspaceRootBinding: rootKey }, { workspaceRootBinding: { $exists: false } }],
+      },
+      { $set: { workspaceRootBinding: rootKey } },
+      { timestamps: false },
+    );
+    return result.matchedCount === 1;
+  }
+
   async function getWorkspaceProjectLifecycle(
     user: string,
     projectId: string,
-  ): Promise<{ tenantId: string | null; deadline: Date | null } | null> {
+  ): Promise<{ tenantId: string | null; deadline: Date | null; rootKey?: string } | null> {
     if (!isValidObjectIdString(projectId)) {
       return null;
     }
     const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
     const project = await ChatProject.findOne({ _id: new mongoose.Types.ObjectId(projectId), user })
-      .select('tenantId +workspaceDeleteAfter')
-      .lean<Pick<IChatProjectDocument, 'tenantId' | 'workspaceDeleteAfter'>>();
+      .select('tenantId +workspaceDeleteAfter +workspaceRootBinding')
+      .lean<
+        Pick<IChatProjectDocument, 'tenantId' | 'workspaceDeleteAfter' | 'workspaceRootBinding'>
+      >();
     return project
-      ? { tenantId: project.tenantId || null, deadline: project.workspaceDeleteAfter ?? null }
+      ? {
+          tenantId: project.tenantId || null,
+          deadline: project.workspaceDeleteAfter ?? null,
+          ...(project.workspaceRootBinding ? { rootKey: project.workspaceRootBinding } : {}),
+        }
       : null;
   }
 
@@ -1121,7 +1174,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     }));
     return {
       projects,
-      nextCursor: rows.length > limit ? (projects.at(-1)?.id ?? null) : null,
+      nextCursor: rows.length > limit ? (projects[projects.length - 1]?.id ?? null) : null,
     };
   }
 
@@ -1150,7 +1203,11 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
       .lean<Pick<IChatProjectDocument, 'user' | 'workspaceDeleteAfter'>>();
   }
 
-  async function canPurgeWorkspaceProject(projectId: string, tenantId: string | null, deadline: Date) {
+  async function canPurgeWorkspaceProject(
+    projectId: string,
+    tenantId: string | null,
+    deadline: Date,
+  ) {
     if (!isValidObjectIdString(projectId)) {
       return false;
     }
@@ -1265,13 +1322,21 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     }
 
     try {
+      if (await ChatProject.exists({ ...projectFilter, workspaceRootBinding: { $exists: true } })) {
+        throw new ChatProjectError(
+          'CHAT_PROJECT_WORKSPACE_BOUND',
+          'Project workspace is still attached',
+        );
+      }
       const conversationResult = await Conversation.updateMany(
         { user, chatProjectId: projectId },
         { $unset: { chatProjectId: '' } },
       );
-      const deleteResult = await ChatProject.deleteOne(
-        token ? { ...projectFilter, workspaceMutation: token } : projectFilter,
-      );
+      const deleteResult = await ChatProject.deleteOne({
+        ...projectFilter,
+        workspaceRootBinding: { $exists: false },
+        ...(token ? { workspaceMutation: token } : { workspaceMutation: { $exists: false } }),
+      });
 
       return {
         deletedCount: deleteResult.deletedCount ?? 0,
@@ -1363,6 +1428,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     removeWorkspaceCollaborator,
     acquireProjectWorkspaceMutation,
     releaseProjectWorkspaceMutation,
+    bindProjectWorkspaceRoot,
     getWorkspaceProjectLifecycle,
     listRecoverableWorkspaceProjects,
     listExpiredWorkspaceProjects,

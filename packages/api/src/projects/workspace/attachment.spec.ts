@@ -1,6 +1,6 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createWorkspaceAttachments } from './attachment';
 
 const owner = { id: 'alice', tenantId: 'tenant-a' };
@@ -10,6 +10,10 @@ const project = { name: 'Docs', user: owner.id, conversationCount: 0, tenantId: 
 function storage() {
   return {
     getChatProject: jest.fn().mockResolvedValue(project),
+    getWorkspaceProjectLifecycle: jest
+      .fn()
+      .mockResolvedValue({ tenantId: owner.tenantId, deadline: null }),
+    bindProjectWorkspaceRoot: jest.fn().mockResolvedValue(true),
     acquireProjectWorkspaceMutation: jest.fn().mockResolvedValue(true),
     releaseProjectWorkspaceMutation: jest.fn().mockResolvedValue(undefined),
     getProjectWorkspace: jest.fn().mockResolvedValue(null),
@@ -61,6 +65,21 @@ linux('project workspace attachment', () => {
     });
     expect(db.reserveProjectWorkspace).not.toHaveBeenCalled();
     expect(db.releaseProjectWorkspaceMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not attach to a different root when a workspace is already bound', async () => {
+    const db = storage();
+    db.getWorkspaceProjectLifecycle.mockResolvedValue({
+      tenantId: owner.tenantId,
+      deadline: null,
+      rootKey: 'original-workspace-root',
+    });
+    const attachments = createWorkspaceAttachments(db);
+    await expect(attachments.attach(root, owner, projectId, 'docs')).resolves.toEqual({
+      ok: false,
+      code: 'CONFLICT',
+    });
+    expect(db.reserveProjectWorkspace).not.toHaveBeenCalled();
   });
 
   it('creates an owned folder and exposes only its relative location', async () => {

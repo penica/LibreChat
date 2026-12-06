@@ -59,6 +59,22 @@ describe('project workspace lifecycle', () => {
     );
   });
 
+  it('does not delete a project when its bound root differs from current settings', async () => {
+    const db = storage();
+    db.getWorkspaceProjectLifecycle.mockResolvedValue({
+      tenantId: scope.actor.tenantId,
+      deadline: null,
+      rootKey: 'previous-workspace-root',
+    });
+    const lifecycle = createWorkspaceLifecycle(db);
+    await expect(lifecycle.remove(scope, 30, now)).resolves.toEqual({
+      ok: false,
+      code: 'CONFLICT',
+    });
+    expect(db.deleteChatProject).not.toHaveBeenCalled();
+    expect(db.archiveWorkspaceChatProject).not.toHaveBeenCalled();
+  });
+
   it('keeps unattached project deletion under the same lock', async () => {
     const db = storage();
     db.getProjectWorkspace.mockResolvedValue(null);

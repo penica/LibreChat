@@ -1,14 +1,14 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import mongoose from 'mongoose';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import mongoose from 'mongoose';
 import { createMethods, createModels } from '@librechat/data-schemas';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { MongoMemoryServer } from 'mongodb-memory-server';
 import { createWorkspaceAttachments } from './attachment';
-import { createWorkspaceLifecycle } from './lifecycle';
-import { createWorkspaceMembership } from './membership';
 import { createWorkspaceDeletionReviews } from './review';
+import { createWorkspaceMembership } from './membership';
 import { createProjectWorkspaceToolset } from './tools';
+import { createWorkspaceLifecycle } from './lifecycle';
 import { createWorkspaceCleanup } from './worker';
 
 const linux = process.platform === 'linux' ? describe : describe.skip;
@@ -147,6 +147,12 @@ linux('server-side project workspace lifecycle', () => {
       'Project workspace unavailable.',
     );
 
+    await expect(db.deleteChatProject(owner, projectId)).rejects.toMatchObject({
+      code: 'CHAT_PROJECT_WORKSPACE_BOUND',
+    });
+    await expect(
+      lifecycle.remove({ ...ownerScope, root: join(root, 'changed-root') }, 1, time),
+    ).resolves.toEqual({ ok: false, code: 'CONFLICT' });
     await expect(lifecycle.remove(ownerScope, 1, time)).resolves.toMatchObject({ ok: true });
     await expect(db.getChatProject(owner, projectId)).resolves.toBeNull();
     await expect(lifecycle.restore(ownerScope, time)).resolves.toMatchObject({ ok: true });
