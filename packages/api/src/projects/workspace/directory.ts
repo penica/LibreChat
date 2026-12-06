@@ -13,7 +13,8 @@ export interface WorkspaceIdentity {
 }
 
 export type WorkspaceOpenResult<T> =
-  { ok: true; value: T } | { ok: false; code: 'INVALID_PATH' | 'UNAVAILABLE' | 'REPLACED' };
+  | { ok: true; value: T }
+  | { ok: false; code: 'INVALID_PATH' | 'UNAVAILABLE' | 'REPLACED' };
 
 function child(parent: FileHandle, name: string): string {
   return `/proc/self/fd/${parent.fd}/${name}`;
@@ -28,7 +29,7 @@ async function withDirectory<T>(
   root: string,
   path: string | null,
   options: { create?: boolean; expected?: WorkspaceIdentity },
-  use: (
+  run: (
     folder: FileHandle,
     details: { identity: WorkspaceIdentity; created: boolean },
   ) => Promise<T>,
@@ -89,7 +90,7 @@ async function withDirectory<T>(
     ) {
       return { ok: false, code: 'REPLACED' };
     }
-    return { ok: true, value: await use(folder, { identity, created }) };
+    return { ok: true, value: await run(folder, { identity, created }) };
   } finally {
     await folder?.close();
   }
@@ -99,18 +100,18 @@ export function withWorkspace<T>(
   root: string,
   path: string,
   options: { create?: boolean; expected?: WorkspaceIdentity },
-  use: (
+  run: (
     folder: FileHandle,
     details: { identity: WorkspaceIdentity; created: boolean },
   ) => Promise<T>,
 ): Promise<WorkspaceOpenResult<T>> {
-  return withDirectory(root, path, options, use);
+  return withDirectory(root, path, options, run);
 }
 
 /** Opens only the admin-configured root, without accepting a project-supplied path. */
 export function withWorkspaceRoot<T>(
   root: string,
-  use: (folder: FileHandle) => Promise<T>,
+  run: (folder: FileHandle) => Promise<T>,
 ): Promise<WorkspaceOpenResult<T>> {
-  return withDirectory(root, null, {}, use);
+  return withDirectory(root, null, {}, run);
 }

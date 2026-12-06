@@ -169,7 +169,10 @@ import {
 import { createChatProjectMethods, type ChatProjectMethods } from './chatProject';
 import { createProjectWorkspaceMethods, type ProjectWorkspaceMethods } from './projectWorkspace';
 import { createWorkspaceReviewMethods, type WorkspaceReviewMethods } from './workspaceReview';
-import { createWorkspaceTemporaryMethods, type WorkspaceTemporaryMethods } from './workspaceTemporary';
+import {
+  createWorkspaceTemporaryMethods,
+  type WorkspaceTemporaryMethods,
+} from './workspaceTemporary';
 import { createConversationMetadataMethods } from './conversationMetadata';
 import type { ConversationMetadataMethods } from './conversationMetadata';
 export type {

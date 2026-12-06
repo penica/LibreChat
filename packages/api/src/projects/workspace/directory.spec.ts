@@ -1,6 +1,6 @@
-import { mkdtemp, mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { mkdtemp, mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { withWorkspace } from './directory';
 
 const linux = process.platform === 'linux' ? describe : describe.skip;

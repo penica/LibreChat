@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { mkdir, open, readFile } from 'node:fs/promises';
-import type { FileHandle } from 'node:fs/promises';
 import type { TemporaryWorkspaceScope } from '@librechat/data-schemas';
+import type { FileHandle } from 'node:fs/promises';
 import { workspaceInternalPrefix } from './paths';
 
 const flags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
@@ -17,7 +17,7 @@ export async function inWorkspaceTemporary<T>(
   root: FileHandle,
   scope: TemporaryWorkspaceScope,
   create: boolean,
-  use: (directory: FileHandle) => Promise<T>,
+  run: (directory: FileHandle) => Promise<T>,
 ): Promise<T | null> {
   const tag = createHash('sha256')
     .update(
@@ -52,7 +52,7 @@ export async function inWorkspaceTemporary<T>(
     ) {
       return null;
     }
-    return await use(folder);
+    return await run(folder);
   } finally {
     await folder.close();
   }

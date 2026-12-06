@@ -29,7 +29,7 @@ export default function DeletedProjects({ locale }: { locale?: string }) {
         {projects.map(({ id: projectId, name, restoreUntil }) => (
           <li key={projectId} className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="break-all text-sm font-medium">{name}</p>
+              <p className="text-sm font-medium break-all">{name}</p>
               <time className="text-text-secondary text-xs" dateTime={restoreUntil}>
                 {localize('com_ui_project_restore_until', {
                   date: new Intl.DateTimeFormat(locale, {
@@ -54,13 +54,7 @@ export default function DeletedProjects({ locale }: { locale?: string }) {
       {query.isError && (
         <div className="space-y-2">
           <p role="alert">{localize('com_ui_project_deleted_load_error')}</p>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() =>
-              query.isFetchNextPageError ? void query.fetchNextPage() : void query.refetch()
-            }
-          >
+          <Button type="button" size="sm" onClick={() => void query.refetch()}>
             {localize('com_ui_retry')}
           </Button>
         </div>

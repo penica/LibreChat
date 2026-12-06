@@ -23,10 +23,10 @@ import { useLocalize, useProjectsAccess } from '~/hooks';
 import { ErrorCard, VirtualGrid } from '~/components/ui';
 import ProjectCreateDialog from './ProjectCreateDialog';
 import ProjectDeleteDialog from './ProjectDeleteDialog';
-import DeletedProjects from './DeletedProjects';
-import SharedProjects from './SharedProjects';
 import ProjectEditDialog from './ProjectEditDialog';
 import ProjectsSortMenu from './ProjectsSortMenu';
+import DeletedProjects from './DeletedProjects';
+import SharedProjects from './SharedProjects';
 import ProjectsNavBar from './ProjectsNavBar';
 import { cn } from '~/utils';
 

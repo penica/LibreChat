@@ -37,7 +37,10 @@ export function createWorkspaceTemporaryMethods(mongoose: Mongoose) {
       .collection<TemporaryWorkspaceItem & { _id: string }>('projectworkspacetemporary');
 
   return {
-    async getTemporaryWorkspaceItem(scope: TemporaryWorkspaceScope, path: string) {
+    async getTemporaryWorkspaceItem(
+      scope: TemporaryWorkspaceScope,
+      path: string,
+    ): Promise<TemporaryWorkspaceItem | null> {
       const row = await collection().findOne({ _id: key(scope, path) });
       return row ? { identity: row.identity, kind: row.kind } : null;
     },
@@ -46,7 +49,7 @@ export function createWorkspaceTemporaryMethods(mongoose: Mongoose) {
       scope: TemporaryWorkspaceScope,
       path: string,
       item: TemporaryWorkspaceItem,
-    ) {
+    ): Promise<void> {
       await collection().updateOne({ _id: key(scope, path) }, { $set: item }, { upsert: true });
     },
 
@@ -54,7 +57,7 @@ export function createWorkspaceTemporaryMethods(mongoose: Mongoose) {
       scope: TemporaryWorkspaceScope,
       path: string,
       item: TemporaryWorkspaceItem,
-    ) {
+    ): Promise<void> {
       await collection().deleteOne({ _id: key(scope, path), ...item });
     },
   };

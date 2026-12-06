@@ -2,9 +2,9 @@ import { useId, useState } from 'react';
 import { Button, Input, Label, Spinner } from '@librechat/client';
 import type { FormEvent } from 'react';
 import { useAttachProjectWorkspaceMutation, useProjectWorkspaceQuery } from '~/data-provider';
-import { useLocalize } from '~/hooks';
-import DeletionReviews from './DeletionReviews';
 import WorkspaceMembers from './WorkspaceMembers';
+import DeletionReviews from './DeletionReviews';
+import { useLocalize } from '~/hooks';
 
 export default function ProjectFolder({
   projectId,
@@ -32,20 +32,22 @@ export default function ProjectFolder({
       <h2 id={id} className="text-sm font-semibold">
         {localize('com_ui_project_workspace')}
       </h2>
-      {query.isLoading ? (
+      {query.isLoading && (
         <div role="status" aria-label={localize('com_ui_project_workspace_loading')}>
           <Spinner className="size-4" />
         </div>
-      ) : query.isError ? (
+      )}
+      {query.isError && (
         <div className="space-y-2">
           <p role="alert">{localize('com_ui_project_workspace_load_error')}</p>
           <Button type="button" size="sm" onClick={() => void query.refetch()}>
             {localize('com_ui_retry')}
           </Button>
         </div>
-      ) : query.data?.workspace ? (
+      )}
+      {!query.isError && query.data?.workspace && (
         <div className="space-y-2">
-          <p className="break-all text-sm">
+          <p className="text-sm break-all">
             {localize('com_ui_project_workspace_attached')} <code>{query.data.workspace.path}</code>
           </p>
           <div className="flex flex-wrap gap-2">
@@ -53,7 +55,8 @@ export default function ProjectFolder({
             {!collaborator && <WorkspaceMembers projectId={projectId} />}
           </div>
         </div>
-      ) : collaborator ? null : (
+      )}
+      {query.isSuccess && !query.data?.workspace && !collaborator && (
         <form className="space-y-2" onSubmit={submit}>
           <Label htmlFor={`${id}-path`}>{localize('com_ui_project_workspace_path')}</Label>
           <p id={hint} className="text-text-secondary text-xs">

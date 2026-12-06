@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { lstat, mkdir, open, opendir, readFile, rename, rmdir, unlink } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import type { WorkspaceIdentity } from './directory';
-import { withWorkspaceRoot } from './directory';
 import { workspaceSegments, workspaceInternalPrefix } from './paths';
+import { withWorkspaceRoot } from './directory';
 
 const flags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 type Outcome = 'removed' | 'preserved' | 'retry' | 'replaced';

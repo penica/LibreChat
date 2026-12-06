@@ -1549,7 +1549,9 @@ export function listSharedWorkspaceProjects(cursor?: string): Promise<t.TSharedW
   return request.get(endpoints.sharedWorkspaceProjects(cursor));
 }
 
-export function listWorkspaceMembers(projectId: string): Promise<{ members: t.TWorkspaceMember[] }> {
+export function listWorkspaceMembers(
+  projectId: string,
+): Promise<{ members: t.TWorkspaceMember[] }> {
   return request.get(endpoints.projectWorkspaceMembers(projectId));
 }
 
@@ -1557,7 +1559,10 @@ export function inviteWorkspaceMember(projectId: string, email: string): Promise
   return request.post(endpoints.projectWorkspaceMembers(projectId), { email });
 }
 
-export function revokeWorkspaceMember(projectId: string, memberId: string): Promise<{ removed: true }> {
+export function revokeWorkspaceMember(
+  projectId: string,
+  memberId: string,
+): Promise<{ removed: true }> {
   return request.delete(endpoints.projectWorkspaceMember(projectId, memberId));
 }
 

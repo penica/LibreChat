@@ -1,8 +1,8 @@
 import { Mongoose } from 'mongoose';
 import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { createWorkspaceTemporaryMethods } from './workspaceTemporary';
 import { createProjectWorkspaceMethods } from './projectWorkspace';
 import { createWorkspaceReviewMethods } from './workspaceReview';
-import { createWorkspaceTemporaryMethods } from './workspaceTemporary';
 
 const folder = { origin: 'created' as const, identity: { device: '1', inode: '7' } };
 const project = { projectId: 'owner-project', tenantId: 'tenant-a' };

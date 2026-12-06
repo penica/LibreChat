@@ -42,7 +42,7 @@ export function createWorkspaceReviewMethods(mongoose: Mongoose) {
 
   return {
     /** One pending review per user, project and conversation. A newer proposal invalidates the old one. */
-    async saveWorkspaceDeletionReview(input: PendingWorkspaceDeletion) {
+    async saveWorkspaceDeletionReview(input: PendingWorkspaceDeletion): Promise<void> {
       await ready();
       const _id = rowId(input);
       const db = collection();
@@ -59,7 +59,12 @@ export function createWorkspaceReviewMethods(mongoose: Mongoose) {
       rootKey: string,
       now: Date,
       limit: number,
-    ) {
+    ): Promise<
+      Pick<
+        PendingWorkspaceDeletion,
+        'requestId' | 'path' | 'entries' | 'expiresAt' | 'conversationId'
+      >[]
+    > {
       const rows = await collection()
         .find({ ...owner, rootKey, expiresAt: { $gt: now } })
         .sort({ expiresAt: 1 })

@@ -20,20 +20,25 @@ jest.mock('~/data-provider', () => ({
 
 jest.mock('~/hooks', () => ({ useLocalize: () => (key: string) => key }));
 jest.mock('@librechat/client', () => {
-  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { createElement, forwardRef } = jest.requireActual<typeof import('react')>('react');
   return {
-    Button: (props: ComponentProps<'button'>) => createElement('button', props),
+    Button: forwardRef<HTMLButtonElement, ComponentProps<'button'>>((props, ref) =>
+      createElement('button', { ...props, ref }),
+    ),
     Input: (props: ComponentProps<'input'>) => createElement('input', props),
     Label: (props: ComponentProps<'label'>) => createElement('label', props),
     Spinner: () => createElement('span'),
     OGDialog: () => null,
+    OGDialogContent: () => null,
+    OGDialogDescription: () => null,
+    OGDialogTitle: () => null,
   };
 });
 
 describe('ProjectFolder', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockQuery.mockReturnValue({ data: { workspace: null }, refetch: mockRefetch });
+    mockQuery.mockReturnValue({ isSuccess: true, data: { workspace: null }, refetch: mockRefetch });
     mockAttach.mockReturnValue({ mutate: mockMutate, reset: mockReset });
   });
 

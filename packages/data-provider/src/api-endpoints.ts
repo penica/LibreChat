@@ -319,7 +319,8 @@ export const projectWorkspaceReviews = (projectId: string) =>
 export const projectWorkspaceReview = (projectId: string, requestId: string) =>
   `${projectWorkspaceReviews(projectId)}/${encodeURIComponent(requestId)}`;
 
-export const projectWorkspaceRestore = (projectId: string) => `${projectWorkspace(projectId)}/restore`;
+export const projectWorkspaceRestore = (projectId: string) =>
+  `${projectWorkspace(projectId)}/restore`;
 
 export const projectFiles = (projectId: string) => `${projectById(projectId)}/files`;
 export const projectAvailableFiles = (

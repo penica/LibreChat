@@ -92,12 +92,20 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
   }
 
   return {
-    async getProjectWorkspace(root: string, project: WorkspaceProject) {
+    async getProjectWorkspace(
+      root: string,
+      project: WorkspaceProject,
+    ): Promise<WorkspaceClaim | null> {
       const current = await collection().findOne({ _id: root });
       return find(current?.claims ?? [], project) ?? null;
     },
 
-    reserveProjectWorkspace(root: string, project: WorkspaceProject, path: string, token: string) {
+    reserveProjectWorkspace(
+      root: string,
+      project: WorkspaceProject,
+      path: string,
+      token: string,
+    ): Promise<boolean> {
       return change(root, (claims) => {
         if (find(claims, project) || claims.some((claim) => overlaps(claim.path, path))) {
           return null;
@@ -111,7 +119,7 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       project: WorkspaceProject,
       token: string,
       folder: WorkspaceFolder,
-    ) {
+    ): Promise<boolean> {
       return change(root, (claims) => {
         const claim = find(claims, project);
         if (claim?.state.phase !== 'reserved' || claim.state.token !== token) {
@@ -121,7 +129,11 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       });
     },
 
-    releaseProjectWorkspaceReservation(root: string, project: WorkspaceProject, token: string) {
+    releaseProjectWorkspaceReservation(
+      root: string,
+      project: WorkspaceProject,
+      token: string,
+    ): Promise<boolean> {
       return change(root, (claims) => {
         const claim = find(claims, project);
         if (claim?.state.phase !== 'reserved' || claim.state.token !== token) {
@@ -131,7 +143,11 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       });
     },
 
-    scheduleProjectWorkspaceDeletion(root: string, project: WorkspaceProject, deadline: Date) {
+    scheduleProjectWorkspaceDeletion(
+      root: string,
+      project: WorkspaceProject,
+      deadline: Date,
+    ): Promise<boolean> {
       return change(root, (claims) => {
         const claim = find(claims, project);
         if (claim?.state.phase !== 'active') {
@@ -141,7 +157,7 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       });
     },
 
-    restoreProjectWorkspace(root: string, project: WorkspaceProject, now: Date) {
+    restoreProjectWorkspace(root: string, project: WorkspaceProject, now: Date): Promise<boolean> {
       return change(root, (claims) => {
         const claim = find(claims, project);
         if (claim?.state.phase !== 'deleted' || claim.state.deadline <= now) {
@@ -152,7 +168,11 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       });
     },
 
-    async listDueProjectWorkspaces(root: string, now: Date, limit: number) {
+    async listDueProjectWorkspaces(
+      root: string,
+      now: Date,
+      limit: number,
+    ): Promise<WorkspaceClaim[]> {
       const current = await collection().findOne({ _id: root });
       return (current?.claims ?? [])
         .filter(({ state }) =>
@@ -170,7 +190,7 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       now: Date,
       leaseUntil: Date,
       token: string,
-    ) {
+    ): Promise<boolean> {
       return change(root, (claims) => {
         const claim = find(claims, project);
         const state = claim?.state;
@@ -187,7 +207,11 @@ export function createProjectWorkspaceMethods(mongoose: Mongoose) {
       });
     },
 
-    finishProjectWorkspacePurge(root: string, project: WorkspaceProject, token: string) {
+    finishProjectWorkspacePurge(
+      root: string,
+      project: WorkspaceProject,
+      token: string,
+    ): Promise<boolean> {
       return change(root, (claims) => {
         const claim = find(claims, project);
         if (claim?.state.phase !== 'purging' || claim.state.token !== token) {

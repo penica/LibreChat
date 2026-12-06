@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
-import SharedProjects from './SharedProjects';
 import WorkspaceMembers from './WorkspaceMembers';
+import SharedProjects from './SharedProjects';
 
 const mockInvite = jest.fn();
 const mockRevoke = jest.fn();

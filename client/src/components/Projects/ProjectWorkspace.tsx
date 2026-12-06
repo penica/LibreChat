@@ -44,9 +44,9 @@ import OpenSidebar from '~/components/Chat/Menus/OpenSidebar';
 import useDrawerViewport from '~/hooks/Nav/useDrawerViewport';
 import ProjectDeleteDialog from './ProjectDeleteDialog';
 import ProjectResources from './ProjectResources';
-import ProjectFolder from './ProjectFolder';
 import ProjectChatList from './ProjectChatList';
 import { clearMessagesCache } from '~/utils';
+import ProjectFolder from './ProjectFolder';
 import { ErrorCard } from '~/components/ui';
 import ProjectEditor from './ProjectEditor';
 import store from '~/store';
@@ -343,7 +343,7 @@ export default function ProjectWorkspace() {
           </span>
           <h1 className="min-w-0 flex-1">
             {collaborator ? (
-              <span className="break-all text-xl font-semibold">{project.name}</span>
+              <span className="text-xl font-semibold break-all">{project.name}</span>
             ) : (
               <Button
                 ref={titleButtonRef}
@@ -363,7 +363,7 @@ export default function ProjectWorkspace() {
         {collaborator ? (
           hasDescription &&
           project.description && (
-            <p className="text-text-secondary mt-1 break-all text-sm">{project.description}</p>
+            <p className="text-text-secondary mt-1 text-sm break-all">{project.description}</p>
           )
         ) : (
           <Button

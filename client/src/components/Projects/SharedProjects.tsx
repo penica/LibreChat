@@ -27,20 +27,15 @@ export default function SharedProjects({ onOpen }: { onOpen: (projectId: string)
           </li>
         ))}
       </ul>
-      {query.isError ? (
+      {query.isError && (
         <div className="space-y-2">
           <p role="alert">{localize('com_ui_workspace_shared_projects_error')}</p>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() =>
-              query.isFetchNextPageError ? void query.fetchNextPage() : void query.refetch()
-            }
-          >
+          <Button type="button" size="sm" onClick={() => void query.refetch()}>
             {localize('com_ui_retry')}
           </Button>
         </div>
-      ) : query.hasNextPage ? (
+      )}
+      {!query.isError && query.hasNextPage && (
         <Button
           type="button"
           size="sm"
@@ -49,7 +44,7 @@ export default function SharedProjects({ onOpen }: { onOpen: (projectId: string)
         >
           {localize('com_ui_load_more')}
         </Button>
-      ) : null}
+      )}
     </section>
   );
 }

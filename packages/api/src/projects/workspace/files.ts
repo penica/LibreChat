@@ -1,5 +1,5 @@
-import { randomUUID, createHash } from 'node:crypto';
 import { constants } from 'node:fs';
+import { randomUUID, createHash } from 'node:crypto';
 import {
   link,
   lstat,
@@ -73,7 +73,7 @@ function parts(path: string): string[] {
 async function inDirectory<T>(
   root: FileHandle,
   path: string[],
-  use: (directory: FileHandle, mount: string) => Promise<T>,
+  run: (directory: FileHandle, mount: string) => Promise<T>,
 ): Promise<T> {
   const mount = await mountId(root);
   let current = root;
@@ -87,7 +87,7 @@ async function inDirectory<T>(
       }
       await sameMount(current, mount);
     }
-    return await use(current, mount);
+    return await run(current, mount);
   } finally {
     if (current !== root) {
       await current.close();

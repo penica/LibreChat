@@ -529,8 +529,7 @@ const initializeClientWithProvider = async ({
 
       const requestedWorkspace = toolNames.filter(isProjectWorkspaceTool);
       const ordinaryNames = toolNames.filter((name) => !isProjectWorkspaceTool(name));
-      const workspaceTools =
-        projectToolset?.load(requestedWorkspace, ctx.toolRegistry) ?? [];
+      const workspaceTools = projectToolset?.load(requestedWorkspace, ctx.toolRegistry) ?? [];
       if (ordinaryNames.length === 0 && requestedWorkspace.length > 0) {
         return { loadedTools: workspaceTools, configurable: {} };
       }

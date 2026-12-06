@@ -1,17 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { tool } from '@librechat/agents/langchain/tools';
-import type { DynamicStructuredTool } from '@librechat/agents/langchain/tools';
-import type { LCTool, LCToolRegistry } from '@librechat/agents';
 import type {
   ChatProjectMethods,
   ProjectWorkspaceMethods,
   WorkspaceReviewMethods,
   WorkspaceTemporaryMethods,
 } from '@librechat/data-schemas';
+import type { DynamicStructuredTool } from '@librechat/agents/langchain/tools';
+import type { LCTool, LCToolRegistry } from '@librechat/agents';
+import { inWorkspaceTemporary } from './temporary';
 import { workspaceRootKey } from './attachment';
 import { withWorkspace } from './directory';
 import { workspaceFiles } from './files';
-import { inWorkspaceTemporary } from './temporary';
 
 type Parameters = NonNullable<LCTool['parameters']>;
 type Properties = NonNullable<Parameters['properties']>;
@@ -124,18 +124,20 @@ export async function createProjectWorkspaceToolset(scope: Scope, storage: Stora
 
   if (!(await authorized())) return null;
 
-  const advertised = definitions.map(({ name, description, properties, required }): LCTool => ({
-    name,
-    description,
-    toolType: 'builtin',
-    allowed_callers: ['direct'],
-    parameters: {
-      type: 'object',
-      properties,
-      required: [...required],
-      additionalProperties: false,
-    },
-  }));
+  const advertised = definitions.map(
+    ({ name, description, properties, required }): LCTool => ({
+      name,
+      description,
+      toolType: 'builtin',
+      allowed_callers: ['direct'],
+      parameters: {
+        type: 'object',
+        properties,
+        required: [...required],
+        additionalProperties: false,
+      },
+    }),
+  );
 
   const load = (requested: readonly string[], registry?: LCToolRegistry): DynamicStructuredTool[] =>
     advertised
