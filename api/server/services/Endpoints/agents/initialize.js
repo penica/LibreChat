@@ -935,7 +935,7 @@ const initializeClientWithProvider = async ({
         saveTemporaryWorkspaceItem: db.saveTemporaryWorkspaceItem,
         getTemporaryWorkspaceItem: db.getTemporaryWorkspaceItem,
         forgetTemporaryWorkspaceItem: db.forgetTemporaryWorkspaceItem,
-        getConvo: db.getConvo,
+        getConvo: (user, id) => db.getConvo(user, id, { omitMessages: true }),
         canUseProjects: () => projectsAccessFor(req.user, db)(),
       },
     );

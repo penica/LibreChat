@@ -24,7 +24,10 @@ const handlers = createProjectHandlers({
   getProjectFiles: db.getProjectFiles,
   getAvailableProjectFiles: db.getAvailableProjectFiles,
 });
-const workspace = createWorkspaceHandlers(db, handlers.deleteProject);
+const workspace = createWorkspaceHandlers(
+  { ...db, getConvo: (user, id) => db.getConvo(user, id, { omitMessages: true }) },
+  handlers.deleteProject,
+);
 const checkProjectsUse = requireProjectsPermission(Permissions.USE, db);
 const checkProjectsCreate = requireProjectsPermission(Permissions.CREATE, db);
 

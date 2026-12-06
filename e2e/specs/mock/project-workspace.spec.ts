@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test } from './fixtures';
+import cleanupUser from '../../setup/cleanupUser';
+import { getSecondaryE2EUser } from '../../setup/users.mock';
+import { closeContext, expect, test } from './fixtures';
 import {
   getAccessToken,
   MOCK_ENDPOINTS,
@@ -81,6 +83,99 @@ test.describe('server project workspace', () => {
       await expect(page.getByText(folder, { exact: true })).toBeVisible();
     } finally {
       if (!archived) await request.delete(`/api/projects/${project._id}`, { headers });
+    }
+  });
+
+  test('a collaborator can write from their own chat until the owner revokes access', async ({
+    page,
+    browser,
+    request,
+    baseURL,
+  }) => {
+    if (!root || !baseURL) throw new Error('Workspace root and browser origin are required');
+    test.setTimeout(120_000);
+    const id = randomUUID();
+    const folder = `workspace-shared-${id}`;
+    const filename = 'collaborator.txt';
+    const name = `Shared ${id}`;
+    const member = { ...getSecondaryE2EUser(), email: `workspace-${id}@example.test` };
+
+    await page.goto('/projects');
+    const token = await getAccessToken(page);
+    if (!token) throw new Error('Workspace owner is not signed in');
+    const headers = { Authorization: `Bearer ${token}` };
+    const made = await request.post('/api/projects', { headers, data: { name } });
+    expect(made.status()).toBe(201);
+    const project = (await made.json()) as { _id: string };
+    const url = `/projects/${encodeURIComponent(project._id)}`;
+    const context = await browser.newContext({ baseURL, storageState: undefined });
+
+    try {
+      const registered = await request.post('/api/auth/register', {
+        data: { ...member, confirm_password: member.password },
+      });
+      expect(registered.ok()).toBeTruthy();
+      await page.goto(url);
+      await page.getByLabel('Folder path', { exact: true }).fill(folder);
+      await page.getByRole('button', { name: 'Attach folder', exact: true }).click();
+      await expect(page.getByText(folder, { exact: true })).toBeVisible();
+
+      // Create an owner-only conversation within the workspace.
+      await page.goto(`/c/new?projectId=${encodeURIComponent(project._id)}`);
+      await selectMockEndpoint(page, MOCK_ENDPOINTS[0]);
+      const privateMarker = `owner-private-${id}`;
+      await sendMessageAndWaitForCompletion(page, privateMarker);
+      const ownerChat = new URL(page.url()).pathname;
+
+      await page.goto(url);
+      await page.getByRole('button', { name: 'Workspace collaborators', exact: true }).click();
+      const grants = page.getByRole('dialog');
+      await grants.getByLabel('Collaborator email', { exact: true }).fill(member.email);
+      await grants.getByRole('button', { name: 'Grant access', exact: true }).click();
+      await expect(grants.getByText(member.email, { exact: true })).toBeVisible();
+
+      const collaborator = await context.newPage();
+      await collaborator.goto('/login');
+      await collaborator.getByLabel('Email', { exact: true }).fill(member.email);
+      await collaborator.getByLabel('Password', { exact: true }).fill(member.password);
+      await collaborator.getByTestId('login-button').click();
+      await collaborator.waitForURL(/\/c\/new/);
+      await collaborator.goto(ownerChat);
+      await expect(collaborator.getByText(privateMarker, { exact: true })).toHaveCount(0);
+
+      await collaborator.goto('/projects');
+      const shared = collaborator.getByRole('region', { name: 'Shared with you' });
+      await shared.getByRole('button', { name, exact: true }).click();
+      await expect(collaborator.getByText(folder, { exact: true })).toBeVisible();
+      await expect(
+        collaborator.getByRole('button', { name: 'Workspace collaborators', exact: true }),
+      ).toHaveCount(0);
+      await collaborator.getByRole('button', { name: `New chat in ${name}`, exact: true }).click();
+      await selectMockEndpoint(collaborator, MOCK_ENDPOINTS[0]);
+      await sendMessageAndWaitForCompletion(
+        collaborator,
+        `E2E_PROJECT_WORKSPACE:create:${filename}`,
+      );
+      expect(await readFile(join(root, folder, filename), 'utf8')).toBe('live workspace content');
+
+      await grants.getByRole('button', { name: 'Revoke access', exact: true }).click();
+      await expect(grants.getByText(member.email, { exact: true })).toHaveCount(0);
+      await sendMessageAndWaitForCompletion(
+        collaborator,
+        'E2E_PROJECT_WORKSPACE:create:after-revocation.txt',
+      );
+      await expect(collaborator.getByText('E2E project workspace tool unavailable')).toBeVisible();
+      await expect
+        .poll(() =>
+          readFile(join(root, folder, 'after-revocation.txt'), 'utf8').catch(
+            (error: NodeJS.ErrnoException) => error.code,
+          ),
+        )
+        .toBe('ENOENT');
+    } finally {
+      await closeContext(context);
+      await request.delete(`/api/projects/${project._id}`, { headers });
+      await cleanupUser(member);
     }
   });
 });
