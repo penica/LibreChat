@@ -423,6 +423,7 @@ export type TChatProject = {
   lastConversationId?: string | null;
   createdAt: string;
   updatedAt: string;
+  workspaceRole?: 'collaborator';
 };
 
 export type TCreateChatProjectRequest = {
@@ -448,6 +449,13 @@ export type TChatProjectFile = {
 export type TProjectWorkspace = {
   path: string;
   origin: 'created' | 'linked';
+};
+
+export type TWorkspaceMember = { id: string; name?: string; email?: string };
+
+export type TSharedWorkspaceProjects = {
+  projects: { id: string; name: string }[];
+  nextCursor: string | null;
 };
 
 export type TRecoverableWorkspaceProjects = {

@@ -107,10 +107,11 @@ export default function ProjectWorkspace() {
   } = useProjectQuery(projectId);
   const { data: startupConfig } = useGetStartupConfig();
   const isRagEnabled = startupConfig?.ragEnabled === true;
+  const collaborator = project?.workspaceRole === 'collaborator';
   /** A limit of 0 turns the field off for the deployment: no editor, and nothing shown. */
-  const hasInstructions = startupConfig?.projects?.maxInstructionsLength !== 0;
+  const hasInstructions = !collaborator && startupConfig?.projects?.maxInstructionsLength !== 0;
   const hasDescription = startupConfig?.projects?.maxDescriptionLength !== 0;
-  const hasFiles = isRagEnabled && projectFilesEnabled(startupConfig?.projects);
+  const hasFiles = !collaborator && isRagEnabled && projectFilesEnabled(startupConfig?.projects);
   const conversation = useRecoilValue(store.conversationByIndex(0));
   const { newConversation } = useNewConvo();
   const activeProjectId = project?._id;
@@ -325,50 +326,62 @@ export default function ProjectWorkspace() {
     );
   }
 
-  const detailsHeader = isEditOpen ? (
-    <ProjectEditor
-      key={project._id}
-      project={project}
-      inputRef={nameInputRef}
-      initialField={initialEditField}
-      onDone={finishEditing}
-    />
-  ) : (
-    <div className="min-w-0">
-      <div className="flex min-w-0 items-start gap-4">
-        <span className="bg-surface-secondary text-text-secondary flex size-10 shrink-0 items-center justify-center rounded-xl">
-          <Folder className="size-5" aria-hidden="true" />
-        </span>
-        <h1 className="min-w-0 flex-1">
+  const detailsHeader =
+    isEditOpen && !collaborator ? (
+      <ProjectEditor
+        key={project._id}
+        project={project}
+        inputRef={nameInputRef}
+        initialField={initialEditField}
+        onDone={finishEditing}
+      />
+    ) : (
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-4">
+          <span className="bg-surface-secondary text-text-secondary flex size-10 shrink-0 items-center justify-center rounded-xl">
+            <Folder className="size-5" aria-hidden="true" />
+          </span>
+          <h1 className="min-w-0 flex-1">
+            {collaborator ? (
+              <span className="break-all text-xl font-semibold">{project.name}</span>
+            ) : (
+              <Button
+                ref={titleButtonRef}
+                type="button"
+                variant="inline-edit"
+                onClick={() => startEditing('name')}
+                className="min-h-10 w-full min-w-0"
+              >
+                <span className="line-clamp-2 min-w-0 text-xl font-semibold tracking-tight wrap-anywhere md:line-clamp-1">
+                  {project.name}
+                </span>
+                <span className="sr-only">, {localize('com_ui_project_edit_name')}</span>
+              </Button>
+            )}
+          </h1>
+        </div>
+        {collaborator ? (
+          hasDescription &&
+          project.description && (
+            <p className="text-text-secondary mt-1 break-all text-sm">{project.description}</p>
+          )
+        ) : (
           <Button
-            ref={titleButtonRef}
+            ref={descriptionButtonRef}
             type="button"
             variant="inline-edit"
-            onClick={() => startEditing('name')}
-            className="min-h-10 w-full min-w-0"
+            onClick={() => startEditing('description')}
+            className="mt-1 min-h-10 w-full min-w-0"
+            hidden={!hasDescription}
           >
-            <span className="line-clamp-2 min-w-0 text-xl font-semibold tracking-tight wrap-anywhere md:line-clamp-1">
-              {project.name}
+            <span className="text-text-secondary line-clamp-3 min-w-0 text-sm leading-relaxed font-normal wrap-anywhere">
+              {project.description || localize('com_ui_add_description')}
             </span>
-            <span className="sr-only">, {localize('com_ui_project_edit_name')}</span>
+            <span className="sr-only">, {localize('com_ui_project_edit_description')}</span>
           </Button>
-        </h1>
+        )}
       </div>
-      <Button
-        ref={descriptionButtonRef}
-        type="button"
-        variant="inline-edit"
-        onClick={() => startEditing('description')}
-        className="mt-1 min-h-10 w-full min-w-0"
-        hidden={!hasDescription}
-      >
-        <span className="text-text-secondary line-clamp-3 min-w-0 text-sm leading-relaxed font-normal wrap-anywhere">
-          {project.description || localize('com_ui_add_description')}
-        </span>
-        <span className="sr-only">, {localize('com_ui_project_edit_description')}</span>
-      </Button>
-    </div>
-  );
+    );
 
   const instructionsSection = (
     <section
@@ -489,6 +502,9 @@ export default function ProjectWorkspace() {
   );
 
   const filesSection = hasFiles ? <ProjectResources key={project._id} project={project} /> : null;
+  const folderSection = startupConfig?.projects?.workspaceEnabled === true && (
+    <ProjectFolder key={project._id} projectId={project._id} collaborator={collaborator} />
+  );
 
   /** react-resizable-panels reads drag deltas physically, so under RTL the group
    *  stays LTR and renders these in reverse, each panel restoring the document
@@ -506,48 +522,48 @@ export default function ProjectWorkspace() {
       <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 py-6 ps-4 md:ps-6">
         <div className="space-y-4 pe-3">
           {detailsHeader}
-          {startupConfig?.projects?.workspaceEnabled === true && (
-            <ProjectFolder key={project._id} projectId={project._id} />
-          )}
+          {folderSection}
         </div>
         {/** The gutter before the workspace separator lives on each section rather than
          *  this column, so the details group reaches the panel edge and its horizontal
          *  separator overlaps the vertical one. Dragging that overlap resizes both
          *  groups at once, which is what moves all three panels together. */}
-        <div ref={detailsGroupRef} className="min-h-0 flex-1">
-          <ResizablePanelGroup
-            orientation="vertical"
-            id="project-details-panels"
-            defaultLayout={detailsLayout.defaultLayout}
-            onLayoutChanged={detailsLayout.onLayoutChanged}
-            resizeTargetMinimumSize={RESIZE_TARGET_SIZE}
-            className="h-full"
-          >
-            {hasInstructions && (
-              <ResizablePanel
-                id="project-instructions"
-                defaultSize="55"
-                minSize={detailsPanelMinSize}
-                className="min-h-0"
-              >
-                <div className="h-full pe-3 pb-3">{instructionsSection}</div>
-              </ResizablePanel>
-            )}
-            {filesSection != null && (
-              <>
-                {hasInstructions && <ResizableHandleAlt withHandle />}
+        {(hasInstructions || filesSection != null) && (
+          <div ref={detailsGroupRef} className="min-h-0 flex-1">
+            <ResizablePanelGroup
+              orientation="vertical"
+              id="project-details-panels"
+              defaultLayout={detailsLayout.defaultLayout}
+              onLayoutChanged={detailsLayout.onLayoutChanged}
+              resizeTargetMinimumSize={RESIZE_TARGET_SIZE}
+              className="h-full"
+            >
+              {hasInstructions && (
                 <ResizablePanel
-                  id="project-files"
-                  defaultSize={hasInstructions ? '45' : '100'}
+                  id="project-instructions"
+                  defaultSize="55"
                   minSize={detailsPanelMinSize}
                   className="min-h-0"
                 >
-                  <div className="h-full pe-3 pt-3">{filesSection}</div>
+                  <div className="h-full pe-3 pb-3">{instructionsSection}</div>
                 </ResizablePanel>
-              </>
-            )}
-          </ResizablePanelGroup>
-        </div>
+              )}
+              {filesSection != null && (
+                <>
+                  {hasInstructions && <ResizableHandleAlt withHandle />}
+                  <ResizablePanel
+                    id="project-files"
+                    defaultSize={hasInstructions ? '45' : '100'}
+                    minSize={detailsPanelMinSize}
+                    className="min-h-0"
+                  >
+                    <div className="h-full pe-3 pt-3">{filesSection}</div>
+                  </ResizablePanel>
+                </>
+              )}
+            </ResizablePanelGroup>
+          </div>
+        )}
       </div>
     </ResizablePanel>,
     /* The separator binds to its neighbours when it mounts, so it remounts with the order;
@@ -594,43 +610,47 @@ export default function ProjectWorkspace() {
             <Plus className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">{localize('com_ui_new_chat')}</span>
           </Button>
-          <DropdownPopup
-            portal={true}
-            focusLoop={true}
-            unmountOnHide={true}
-            menuId={projectMenuId}
-            isOpen={isProjectMenuOpen}
-            setIsOpen={setIsProjectMenuOpen}
-            trigger={
-              <Ariakit.MenuButton
-                aria-label={localize('com_ui_project_options')}
-                className="aria-expanded:bg-surface-hover shrink-0"
-                render={<Button type="button" variant="outline" size="icon" />}
-              >
-                <MoreHorizontal className="size-5" aria-hidden="true" />
-              </Ariakit.MenuButton>
-            }
-            items={[
-              {
-                label: localize('com_ui_delete_project_action'),
-                icon: <Trash2 className="text-text-secondary size-4" aria-hidden="true" />,
-                onClick: () => setIsDeleteOpen(true),
-                hideOnClick: false,
-                ref: deleteMenuRef,
-                render: (props) => <button {...props} />,
-              },
-            ]}
-          />
+          {!collaborator && (
+            <DropdownPopup
+              portal={true}
+              focusLoop={true}
+              unmountOnHide={true}
+              menuId={projectMenuId}
+              isOpen={isProjectMenuOpen}
+              setIsOpen={setIsProjectMenuOpen}
+              trigger={
+                <Ariakit.MenuButton
+                  aria-label={localize('com_ui_project_options')}
+                  className="aria-expanded:bg-surface-hover shrink-0"
+                  render={<Button type="button" variant="outline" size="icon" />}
+                >
+                  <MoreHorizontal className="size-5" aria-hidden="true" />
+                </Ariakit.MenuButton>
+              }
+              items={[
+                {
+                  label: localize('com_ui_delete_project_action'),
+                  icon: <Trash2 className="text-text-secondary size-4" aria-hidden="true" />,
+                  onClick: () => setIsDeleteOpen(true),
+                  hideOnClick: false,
+                  ref: deleteMenuRef,
+                  render: (props) => <button {...props} />,
+                },
+              ]}
+            />
+          )}
         </div>
       </header>
 
-      <ProjectDeleteDialog
-        open={isDeleteOpen}
-        onOpenChange={setIsDeleteOpen}
-        project={project}
-        triggerRef={deleteMenuRef}
-        workspaceEnabled={startupConfig?.projects?.workspaceEnabled === true}
-      />
+      {!collaborator && (
+        <ProjectDeleteDialog
+          open={isDeleteOpen}
+          onOpenChange={setIsDeleteOpen}
+          project={project}
+          triggerRef={deleteMenuRef}
+          workspaceEnabled={startupConfig?.projects?.workspaceEnabled === true}
+        />
+      )}
       {hasInstructions && (
         <ProjectInstructionsDialog
           open={isInstructionsOpen}
@@ -645,6 +665,7 @@ export default function ProjectWorkspace() {
          *  layout cannot give them; scroll the column instead. */
         <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-6">
           {detailsHeader}
+          {folderSection}
           {hasInstructions && <div className="h-72 shrink-0">{instructionsSection}</div>}
           {filesSection != null && <div className="h-72 shrink-0">{filesSection}</div>}
           <div className="flex min-h-[26.25rem] flex-col">{chatsSection}</div>

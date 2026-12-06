@@ -303,6 +303,14 @@ export const projects = (params: q.ProjectListParams = {}) => {
 export const projectById = (id: string) => `${projectsRoot}/${encodeURIComponent(id)}`;
 
 export const projectWorkspace = (projectId: string) => `${projectById(projectId)}/workspace`;
+export const sharedWorkspaceProjects = (cursor?: string) =>
+  `${projectsRoot}/workspaces/shared${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
+
+export const projectWorkspaceMembers = (projectId: string) =>
+  `${projectWorkspace(projectId)}/members`;
+export const projectWorkspaceMember = (projectId: string, memberId: string) =>
+  `${projectWorkspaceMembers(projectId)}/${encodeURIComponent(memberId)}`;
+
 export const deletedWorkspaceProjects = (cursor?: string) =>
   `${projectsRoot}/workspaces/deleted${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
 

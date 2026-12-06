@@ -24,6 +24,7 @@ import { ErrorCard, VirtualGrid } from '~/components/ui';
 import ProjectCreateDialog from './ProjectCreateDialog';
 import ProjectDeleteDialog from './ProjectDeleteDialog';
 import DeletedProjects from './DeletedProjects';
+import SharedProjects from './SharedProjects';
 import ProjectEditDialog from './ProjectEditDialog';
 import ProjectsSortMenu from './ProjectsSortMenu';
 import ProjectsNavBar from './ProjectsNavBar';
@@ -434,7 +435,12 @@ export default function ProjectsView() {
           />
         ) : null}
 
-        {startupConfig?.projects?.workspaceEnabled === true && <DeletedProjects locale={locale} />}
+        {startupConfig?.projects?.workspaceEnabled === true && (
+          <>
+            <SharedProjects onOpen={openProject} />
+            <DeletedProjects locale={locale} />
+          </>
+        )}
 
         <div
           ref={listHostRef}

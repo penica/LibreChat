@@ -71,6 +71,7 @@ export const useDeleteProjectMutation = (): UseMutationResult<
       }
       queryClient.removeQueries([QueryKeys.projectWorkspace, projectId]);
       queryClient.removeQueries([QueryKeys.workspaceDeletionReviews, projectId]);
+      queryClient.removeQueries([QueryKeys.workspaceMembers, projectId]);
       if (result.restoreUntil) {
         void queryClient.invalidateQueries([QueryKeys.deletedWorkspaceProjects]);
       }
@@ -307,6 +308,26 @@ export function useDecideWorkspaceDeletionMutation(projectId: string) {
       dataService.decideWorkspaceDeletionReview(projectId, requestId, approved),
     onSettled: () => {
       void queryClient.invalidateQueries([QueryKeys.workspaceDeletionReviews, projectId]);
+    },
+  });
+}
+
+export function useInviteWorkspaceMemberMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) => dataService.inviteWorkspaceMember(projectId, email),
+    onSuccess: () => {
+      void queryClient.invalidateQueries([QueryKeys.workspaceMembers, projectId]);
+    },
+  });
+}
+
+export function useRevokeWorkspaceMemberMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (memberId: string) => dataService.revokeWorkspaceMember(projectId, memberId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries([QueryKeys.workspaceMembers, projectId]);
     },
   });
 }

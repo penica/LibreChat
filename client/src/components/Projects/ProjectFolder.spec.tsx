@@ -9,6 +9,9 @@ const mockQuery = jest.fn();
 const mockAttach = jest.fn();
 
 jest.mock('~/data-provider', () => ({
+  useWorkspaceMembersQuery: () => ({}),
+  useInviteWorkspaceMemberMutation: () => ({}),
+  useRevokeWorkspaceMemberMutation: () => ({}),
   useWorkspaceDeletionReviewsQuery: () => ({ data: undefined }),
   useDecideWorkspaceDeletionMutation: () => ({}),
   useProjectWorkspaceQuery: (...args: unknown[]) => mockQuery(...args),
@@ -52,6 +55,14 @@ describe('ProjectFolder', () => {
     render(<ProjectFolder projectId="p1" />);
     expect(screen.getByText('docs/notes')).toBeTruthy();
     expect(screen.queryByLabelText('com_ui_project_workspace_path')).toBeNull();
+  });
+
+  it('lets collaborators review their requests without showing membership controls', () => {
+    mockQuery.mockReturnValue({ data: { workspace: { path: 'docs/notes', origin: 'linked' } } });
+    render(<ProjectFolder projectId="p1" collaborator />);
+    expect(screen.getByText('docs/notes')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'com_ui_workspace_pending_deletions' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'com_ui_workspace_collaborators' })).toBeNull();
   });
 
   it('offers retry when workspace lookup fails', () => {

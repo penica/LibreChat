@@ -4,8 +4,15 @@ import type { FormEvent } from 'react';
 import { useAttachProjectWorkspaceMutation, useProjectWorkspaceQuery } from '~/data-provider';
 import { useLocalize } from '~/hooks';
 import DeletionReviews from './DeletionReviews';
+import WorkspaceMembers from './WorkspaceMembers';
 
-export default function ProjectFolder({ projectId }: { projectId: string }) {
+export default function ProjectFolder({
+  projectId,
+  collaborator = false,
+}: {
+  projectId: string;
+  collaborator?: boolean;
+}) {
   const localize = useLocalize();
   const id = useId();
   const hint = useId();
@@ -41,9 +48,12 @@ export default function ProjectFolder({ projectId }: { projectId: string }) {
           <p className="break-all text-sm">
             {localize('com_ui_project_workspace_attached')} <code>{query.data.workspace.path}</code>
           </p>
-          <DeletionReviews projectId={projectId} />
+          <div className="flex flex-wrap gap-2">
+            <DeletionReviews projectId={projectId} />
+            {!collaborator && <WorkspaceMembers projectId={projectId} />}
+          </div>
         </div>
-      ) : (
+      ) : collaborator ? null : (
         <form className="space-y-2" onSubmit={submit}>
           <Label htmlFor={`${id}-path`}>{localize('com_ui_project_workspace_path')}</Label>
           <p id={hint} className="text-text-secondary text-xs">

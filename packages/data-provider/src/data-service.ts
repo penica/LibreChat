@@ -1545,6 +1545,22 @@ export function attachProjectWorkspace(
   return request.post(endpoints.projectWorkspace(projectId), { path });
 }
 
+export function listSharedWorkspaceProjects(cursor?: string): Promise<t.TSharedWorkspaceProjects> {
+  return request.get(endpoints.sharedWorkspaceProjects(cursor));
+}
+
+export function listWorkspaceMembers(projectId: string): Promise<{ members: t.TWorkspaceMember[] }> {
+  return request.get(endpoints.projectWorkspaceMembers(projectId));
+}
+
+export function inviteWorkspaceMember(projectId: string, email: string): Promise<{ added: true }> {
+  return request.post(endpoints.projectWorkspaceMembers(projectId), { email });
+}
+
+export function revokeWorkspaceMember(projectId: string, memberId: string): Promise<{ removed: true }> {
+  return request.delete(endpoints.projectWorkspaceMember(projectId, memberId));
+}
+
 export function listDeletedWorkspaceProjects(
   cursor?: string,
 ): Promise<t.TRecoverableWorkspaceProjects> {

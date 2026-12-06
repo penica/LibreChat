@@ -10,6 +10,7 @@ import type {
   TChatProjectFile,
   TProjectWorkspaceResponse,
   TRecoverableWorkspaceProjects,
+  TSharedWorkspaceProjects,
 } from 'librechat-data-provider';
 import type {
   UseInfiniteQueryOptions,
@@ -141,5 +142,26 @@ export function useWorkspaceDeletionReviewsQuery(projectId: string, open: boolea
     enabled: canUse && Boolean(projectId) && open,
     retry: false,
     refetchInterval: open ? 5000 : false,
+  });
+}
+
+export function useSharedWorkspaceProjectsQuery() {
+  const { canUse } = useProjectsAccess();
+  return useInfiniteQuery<TSharedWorkspaceProjects>({
+    queryKey: [QueryKeys.sharedWorkspaceProjects],
+    queryFn: ({ pageParam }) => dataService.listSharedWorkspaceProjects(pageParam?.toString()),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: canUse,
+    retry: false,
+  });
+}
+
+export function useWorkspaceMembersQuery(projectId: string, open: boolean) {
+  const { canUse } = useProjectsAccess();
+  return useQuery({
+    queryKey: [QueryKeys.workspaceMembers, projectId],
+    queryFn: () => dataService.listWorkspaceMembers(projectId),
+    enabled: canUse && Boolean(projectId) && open,
+    retry: false,
   });
 }
