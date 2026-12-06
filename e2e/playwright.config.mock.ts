@@ -483,6 +483,14 @@ function writeRuntimeMockConfig() {
     config = config.split('127.0.0.1:8767').join(`127.0.0.1:${MCP_OAUTH_PORT}`);
   }
   config = config.replace(httpMcpPlaceholder, `http://127.0.0.1:${MCP_HTTP_PORT}/mcp`);
+  const projectWorkspaceRoot = process.env.E2E_PROJECT_WORKSPACE_ROOT;
+  if (projectWorkspaceRoot) {
+    if (!path.isAbsolute(projectWorkspaceRoot)) {
+      throw new Error('E2E_PROJECT_WORKSPACE_ROOT must be an absolute scratch directory');
+    }
+    fs.mkdirSync(projectWorkspaceRoot, { recursive: true });
+    config += `\nprojects:\n  workspace:\n    root: ${JSON.stringify(projectWorkspaceRoot)}\n`;
+  }
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
   fs.writeFileSync(configPath, config);
   if (enableDynamicMcp) {

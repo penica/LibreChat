@@ -4087,6 +4087,26 @@ function codeExecResponses({ filename, toolCallId, finalText, code }, toolNames)
 }
 
 function resolveResponses({ graph, messages, text, toolNames }) {
+  const workspace = /^E2E_PROJECT_WORKSPACE:(create|review):([a-z0-9._-]+)$/.exec(text);
+  if (workspace) {
+    const [, action, path] = workspace;
+    const name = action === 'create' ? 'project_workspace_write' : 'project_workspace_request_delete';
+    if (!toolNames.has(name)) {
+      return { responses: ['E2E project workspace tool unavailable'] };
+    }
+    return {
+      responses: ['', 'E2E project workspace tool finished'],
+      toolCalls: [
+        {
+          id: `call_project_workspace_${action}`,
+          name,
+          args: action === 'create' ? { path, content: 'live workspace content', mode: 'create' } : { path },
+          type: 'tool_call',
+        },
+      ],
+    };
+  }
+
   if (text.startsWith('E2E_STORED_CLIENT_TOOLS:')) {
     const results = messages.filter((message) => messageType(message) === 'tool');
     if (results.length) {
