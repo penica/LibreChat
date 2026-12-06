@@ -23,6 +23,17 @@ describe('project workspace configuration', () => {
     ).toMatchObject({ root, retentionDays: 7 });
   });
 
+  it('only enables directory discovery with an explicit admin setting', () => {
+    const root = '/srv/librechat/workspaces';
+    expect(
+      chatProjectsConfigSchema.parse({ workspace: { root } }).workspace?.browseEnabled,
+    ).not.toBe(true);
+    expect(
+      chatProjectsConfigSchema.parse({ workspace: { root, browseEnabled: true } }).workspace
+        ?.browseEnabled,
+    ).toBe(true);
+  });
+
   it.each([
     {},
     { root: 'relative/path' },

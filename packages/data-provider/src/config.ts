@@ -4816,7 +4816,10 @@ export type TStartupConfig = {
   adminPanelURL?: string;
   customFooter?: string;
   modelSpecs?: TSpecsConfig;
-  projects?: Omit<TChatProjectsConfig, 'workspace'> & { workspaceEnabled?: boolean };
+  projects?: Omit<TChatProjectsConfig, 'workspace'> & {
+    workspaceEnabled?: boolean;
+    workspaceBrowseEnabled?: boolean;
+  };
   modelDescriptions?: Record<string, Record<string, string>>;
   sharedLinksEnabled: boolean;
   publicSharedLinksEnabled: boolean;
@@ -5475,6 +5478,8 @@ export const projectWorkspaceConfigSchema = z
     root: z.string().refine((path) => path.startsWith('/') && !path.includes('\0'), {
       message: 'Project workspace root must be an absolute path',
     }),
+    /** Expose eligible directory names under this root to authenticated users. Defaults to off. */
+    browseEnabled: z.boolean().optional(),
     /** Number of days a deleted project can be restored before workspace cleanup. */
     retentionDays: z.number().int().positive().max(3650).default(30),
     /** Maximum bytes read or written by one project workspace tool call. */

@@ -69,6 +69,7 @@ projects:
   # maxProjectsPerUser: 20
   # workspace:
   #   root: /srv/librechat/workspaces # Absolute path inside the LibreChat server/container
+  #   browseEnabled: false # Allows authenticated users to discover folder names under this root
   #   retentionDays: 30
   #   maxToolFileBytes: 65536
   #   maxToolEntries: 200

@@ -81,6 +81,7 @@ export enum QueryKeys {
   project = 'project',
   projectFiles = 'projectFiles',
   projectWorkspace = 'projectWorkspace',
+  workspaceFolders = 'workspaceFolders',
   workspaceMembers = 'workspaceMembers',
   sharedWorkspaceProjects = 'sharedWorkspaceProjects',
   workspaceDeletionReviews = 'workspaceDeletionReviews',
@@ -172,6 +173,8 @@ export const DynamicQueryKeys = {
     [QueryKeys.codeSetupAttempt, userId, attemptId] as const,
   agentFiles: (agentId: string) => ['agentFiles', agentId] as const,
   projectWorkspace: (projectId: string) => [QueryKeys.projectWorkspace, projectId] as const,
+  workspaceFolders: (path: string, cursor?: string) =>
+    [QueryKeys.workspaceFolders, path, cursor] as const,
   projectFiles: (projectId: string) => [QueryKeys.projectFiles, projectId] as const,
   projectAvailableFiles: (projectId: string) =>
     [QueryKeys.projectAvailableFiles, projectId] as const,

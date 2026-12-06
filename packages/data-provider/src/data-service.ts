@@ -1541,8 +1541,17 @@ export function getProjectWorkspace(projectId: string): Promise<t.TProjectWorksp
 export function attachProjectWorkspace(
   projectId: string,
   path: string,
+  intent?: t.TWorkspaceAttachIntent,
+  selection?: string,
 ): Promise<t.TProjectWorkspaceResponse> {
-  return request.post(endpoints.projectWorkspace(projectId), { path });
+  return request.post(endpoints.projectWorkspace(projectId), { path, intent, selection });
+}
+
+export function listWorkspaceFolders(
+  path: string,
+  cursor?: string,
+): Promise<t.TWorkspaceFolderPage> {
+  return request.get(endpoints.workspaceFolders(path, cursor));
 }
 
 export function listSharedWorkspaceProjects(cursor?: string): Promise<t.TSharedWorkspaceProjects> {

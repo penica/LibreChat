@@ -471,6 +471,13 @@ export type TWorkspaceDeletionReview = {
   expiresAt: string;
 };
 
+export type TWorkspaceAttachIntent = 'link' | 'create';
+
+export type TWorkspaceFolderPage = {
+  folders: { name: string; selectable: boolean; selection?: string }[];
+  nextCursor?: string;
+};
+
 export type TProjectWorkspaceResponse = { workspace: TProjectWorkspace | null };
 
 export type TDeleteChatProjectResponse = {
