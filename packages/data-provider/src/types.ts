@@ -450,6 +450,11 @@ export type TProjectWorkspace = {
   origin: 'created' | 'linked';
 };
 
+export type TRecoverableWorkspaceProjects = {
+  projects: { id: string; name: string; restoreUntil: string }[];
+  nextCursor: string | null;
+};
+
 export type TProjectWorkspaceResponse = { workspace: TProjectWorkspace | null };
 
 export type TDeleteChatProjectResponse = {

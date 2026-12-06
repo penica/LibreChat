@@ -21,6 +21,7 @@ type ProjectDeleteDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: TChatProject;
+  workspaceEnabled?: boolean;
   triggerRef?: ComponentProps<typeof OGDialog>['triggerRef'];
 };
 
@@ -28,6 +29,7 @@ export default function ProjectDeleteDialog({
   open,
   onOpenChange,
   project,
+  workspaceEnabled,
   triggerRef,
 }: ProjectDeleteDialogProps) {
   const localize = useLocalize();
@@ -117,7 +119,12 @@ export default function ProjectDeleteDialog({
           <OGDialogTitle>{localize('com_ui_delete_project')}</OGDialogTitle>
         </OGDialogHeader>
         <div className="text-text-secondary min-w-0 text-sm wrap-anywhere">
-          {localize('com_ui_delete_project_confirm', { name: project.name })}
+          {localize(
+            workspaceEnabled
+              ? 'com_ui_delete_project_workspace_confirm'
+              : 'com_ui_delete_project_confirm',
+            { name: project.name },
+          )}
         </div>
         <div className="flex flex-wrap justify-end gap-4 pt-4">
           <OGDialogClose asChild>

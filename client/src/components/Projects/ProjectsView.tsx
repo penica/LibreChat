@@ -23,6 +23,7 @@ import { useLocalize, useProjectsAccess } from '~/hooks';
 import { ErrorCard, VirtualGrid } from '~/components/ui';
 import ProjectCreateDialog from './ProjectCreateDialog';
 import ProjectDeleteDialog from './ProjectDeleteDialog';
+import DeletedProjects from './DeletedProjects';
 import ProjectEditDialog from './ProjectEditDialog';
 import ProjectsSortMenu from './ProjectsSortMenu';
 import ProjectsNavBar from './ProjectsNavBar';
@@ -429,8 +430,11 @@ export default function ProjectsView() {
             onOpenChange={handleDialogOpenChange}
             project={activeDialogProject}
             triggerRef={dialog.triggerRef}
+            workspaceEnabled={startupConfig?.projects?.workspaceEnabled === true}
           />
         ) : null}
+
+        {startupConfig?.projects?.workspaceEnabled === true && <DeletedProjects locale={locale} />}
 
         <div
           ref={listHostRef}

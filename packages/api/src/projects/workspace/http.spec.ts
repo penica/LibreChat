@@ -14,6 +14,7 @@ function setup() {
   const storage = {
     getChatProject: jest.fn(),
     getWorkspaceProjectLifecycle: jest.fn(),
+    listRecoverableWorkspaceProjects: jest.fn(),
     archiveWorkspaceChatProject: jest.fn(),
     restoreWorkspaceChatProject: jest.fn(),
     deleteChatProject: jest.fn(),
@@ -34,6 +35,7 @@ function setup() {
     user: { id: 'alice', tenantId: 'tenant-a' },
     config,
     body: {},
+    query: {},
   };
   return {
     handlers,
@@ -46,6 +48,19 @@ function setup() {
 }
 
 describe('workspace HTTP responses', () => {
+  it('lists only recoverable projects for the current authenticated scope', async () => {
+    const { handlers, storage, response, req, res } = setup();
+    storage.listRecoverableWorkspaceProjects.mockResolvedValue({ projects: [], nextCursor: null });
+    await handlers.listDeleted(req, res);
+    expect(storage.listRecoverableWorkspaceProjects).toHaveBeenCalledWith(
+      'alice',
+      'tenant-a',
+      expect.any(Date),
+      undefined,
+    );
+    expect(response.json).toHaveBeenCalledWith({ projects: [], nextCursor: null });
+  });
+
   it('sends only relative folder information for an authorized owner', async () => {
     const { handlers, storage, response, req, res } = setup();
     storage.getChatProject.mockResolvedValue({ user: 'alice', tenantId: 'tenant-a' });

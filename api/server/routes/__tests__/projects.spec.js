@@ -37,6 +37,7 @@ const mockGetRoleByName = jest.fn(async () => ({ name: 'USER', permissions: {} }
 jest.mock('@librechat/api', () => ({
   createProjectHandlers: mockCreateProjectHandlers,
   createWorkspaceHandlers: () => ({
+    listDeleted: mockHandler,
     get: mockHandler,
     attach: mockHandler,
     restore: mockHandler,
@@ -117,6 +118,12 @@ const routeCases = [
     name: 'delete projects',
     method: 'delete',
     path: '/api/projects/project-id',
+    resolvesConfig: true,
+  },
+  {
+    name: 'list recently deleted workspace projects',
+    method: 'get',
+    path: '/api/projects/workspaces/deleted',
     resolvesConfig: true,
   },
   {

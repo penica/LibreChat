@@ -629,6 +629,7 @@ export default function ProjectWorkspace() {
         onOpenChange={setIsDeleteOpen}
         project={project}
         triggerRef={deleteMenuRef}
+        workspaceEnabled={startupConfig?.projects?.workspaceEnabled === true}
       />
       {hasInstructions && (
         <ProjectInstructionsDialog

@@ -1545,6 +1545,12 @@ export function attachProjectWorkspace(
   return request.post(endpoints.projectWorkspace(projectId), { path });
 }
 
+export function listDeletedWorkspaceProjects(
+  cursor?: string,
+): Promise<t.TRecoverableWorkspaceProjects> {
+  return request.get(endpoints.deletedWorkspaceProjects(cursor));
+}
+
 export function restoreProjectWorkspace(projectId: string): Promise<{ restored: true }> {
   return request.post(endpoints.projectWorkspaceRestore(projectId), {});
 }

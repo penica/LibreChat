@@ -1,12 +1,13 @@
 import { logger, isValidObjectIdString } from '@librechat/data-schemas';
-import type { AppConfig } from '@librechat/data-schemas';
+import type { AppConfig, ChatProjectMethods } from '@librechat/data-schemas';
 import type { Request, Response } from 'express';
 import { createWorkspaceAttachments } from './attachment';
 import { createWorkspaceLifecycle } from './lifecycle';
 import { getSafeErrorMetadata } from '~/utils/errors';
 
 type Storage = Parameters<typeof createWorkspaceAttachments>[0] &
-  Parameters<typeof createWorkspaceLifecycle>[0];
+  Parameters<typeof createWorkspaceLifecycle>[0] &
+  Pick<ChatProjectMethods, 'listRecoverableWorkspaceProjects'>;
 
 interface WorkspaceRequest extends Request {
   config?: AppConfig;
@@ -56,6 +57,28 @@ export function createWorkspaceHandlers(
   const lifecycle = createWorkspaceLifecycle(storage);
 
   return {
+    async listDeleted(req: WorkspaceRequest, res: Response): Promise<Response> {
+      const current = actor(req);
+      if (!req.config?.projects?.workspace || !current.id) {
+        return send(res, { ok: false, code: 'PROJECT_NOT_FOUND' });
+      }
+      const cursor = req.query.cursor;
+      if (cursor !== undefined && (typeof cursor !== 'string' || !isValidObjectIdString(cursor))) {
+        return res.status(400).json({ error: 'Invalid workspace cursor' });
+      }
+      try {
+        const value = await storage.listRecoverableWorkspaceProjects(
+          current.id,
+          current.tenantId || null,
+          new Date(),
+          cursor,
+        );
+        return send(res, { ok: true, value });
+      } catch (error) {
+        return failed(res, error);
+      }
+    },
+
     async get(req: WorkspaceRequest, res: Response): Promise<Response> {
       const { projectId } = req.params;
       if (!isValidObjectIdString(projectId)) {

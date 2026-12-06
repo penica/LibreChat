@@ -81,6 +81,7 @@ export enum QueryKeys {
   project = 'project',
   projectFiles = 'projectFiles',
   projectWorkspace = 'projectWorkspace',
+  deletedWorkspaceProjects = 'deletedWorkspaceProjects',
   projectAvailableFiles = 'projectAvailableFiles',
   projectConversations = 'projectConversations',
   categories = 'categories',

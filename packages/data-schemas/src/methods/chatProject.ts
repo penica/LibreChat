@@ -81,6 +81,15 @@ export interface ChatProjectMethods {
     user: string,
     projectId: string,
   ): Promise<{ tenantId: string | null; deadline: Date | null } | null>;
+  listRecoverableWorkspaceProjects(
+    user: string,
+    tenantId: string | null,
+    now: Date,
+    cursor?: string,
+  ): Promise<{
+    projects: { id: string; name: string; restoreUntil: Date }[];
+    nextCursor: string | null;
+  }>;
   archiveWorkspaceChatProject(
     user: string,
     projectId: string,
@@ -906,6 +915,38 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
       : null;
   }
 
+  async function listRecoverableWorkspaceProjects(
+    user: string,
+    tenantId: string | null,
+    now: Date,
+    cursor?: string,
+  ) {
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const limit = normalizeLimit();
+    const rows = await ChatProject.find({
+      user,
+      tenantId,
+      workspaceDeleteAfter: { $gt: now },
+      ...(cursor && isValidObjectIdString(cursor)
+        ? { _id: { $lt: new mongoose.Types.ObjectId(cursor) } }
+        : {}),
+    })
+      .sort({ _id: -1 })
+      .select('name +workspaceDeleteAfter')
+      .limit(limit + 1)
+      .lean<{ _id: Types.ObjectId; name: string; workspaceDeleteAfter: Date }[]>();
+
+    const projects = rows.slice(0, limit).map((row) => ({
+      id: row._id.toString(),
+      name: row.name,
+      restoreUntil: row.workspaceDeleteAfter,
+    }));
+    return {
+      projects,
+      nextCursor: rows.length > limit ? (projects.at(-1)?.id ?? null) : null,
+    };
+  }
+
   async function archiveWorkspaceChatProject(
     user: string,
     projectId: string,
@@ -1076,6 +1117,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     acquireProjectWorkspaceMutation,
     releaseProjectWorkspaceMutation,
     getWorkspaceProjectLifecycle,
+    listRecoverableWorkspaceProjects,
     archiveWorkspaceChatProject,
     restoreWorkspaceChatProject,
     deleteChatProject,
